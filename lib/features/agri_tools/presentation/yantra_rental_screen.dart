@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/agri_card.dart';
+import '../../../core/widgets/visual_animations.dart';
 import '../../auth/state/auth_provider.dart';
 import '../../smart_farming/state/smart_farming_provider.dart';
 import '../data/agri_tools_repository.dart';
@@ -153,44 +154,67 @@ class _YantraRentalScreenState extends ConsumerState<YantraRentalScreen> {
             if (_isLoading)
               const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
             else
-              ..._listings.map((item) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: AgriCard(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(color: AppColors.greenSurface, borderRadius: BorderRadius.circular(8)),
-                                child: Text(
-                                  '${item['category']} • ${item['distance_km']} km',
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primaryDark),
+              ..._listings.map((item) => AnimatedEntrance(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: AgriCard(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Stack(
+                              children: [
+                                FarmPhotoResolver.buildPhoto(
+                                  item['category'] == 'Cold Storage'
+                                      ? 'assets/images/farm_onions_cotton.jpg'
+                                      : 'assets/images/tractor_drone.jpg',
+                                  height: 118,
+                                  width: double.infinity,
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
-                              ),
-                              Text('₹${item['rate_inr']} / ${item['rate_unit']}',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.primaryGreen)),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(item['name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                          Text('${item['owner_name']} • ${item['location']}',
-                              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                          const SizedBox(height: 4),
-                          Text(item['capacity_label']?.toString() ?? '', style: const TextStyle(fontSize: 12)),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: () => _openBookingDialog(item),
-                              icon: const Icon(Icons.event_available_rounded, size: 17),
-                              label: const Text('Book Instant Slot'),
+                                Positioned(
+                                  top: 8,
+                                  left: 8,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                                    child: Text(
+                                      '${item['category']} • ${item['distance_km']} km',
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primaryDark),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 8,
+                                  right: 8,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(color: AppColors.primaryGreen, borderRadius: BorderRadius.circular(8)),
+                                    child: Text(
+                                      '₹${item['rate_inr']} / ${item['rate_unit']}',
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 10),
+                            Text(item['name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                            Text('${item['owner_name']} • ${item['location']}',
+                                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                            const SizedBox(height: 4),
+                            Text(item['capacity_label']?.toString() ?? '', style: const TextStyle(fontSize: 12)),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: () => _openBookingDialog(item),
+                                icon: const Icon(Icons.event_available_rounded, size: 17),
+                                label: const Text('Book Instant Slot'),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   )),

@@ -4,6 +4,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/services/api_client.dart';
 import '../../../../core/widgets/agri_card.dart';
+import '../../../../core/widgets/visual_animations.dart';
 import '../../../auth/state/auth_provider.dart';
 import '../../../farm_help/presentation/farm_help_hub_screen.dart';
 import '../../../farm_help/state/farm_help_provider.dart';
@@ -178,80 +179,55 @@ class _CustomerHomeTabState extends ConsumerState<CustomerHomeTab> {
             ),
             const SizedBox(height: 14),
 
-            // Flagship Feature Card: Search Nearby Farms & Offer to Help
-            AgriCard(
-              padding: const EdgeInsets.all(16),
-              border: Border.all(color: AppColors.primaryGreen, width: 1.5),
-              onTap: () {
-                if (widget.onNavigateToFarmHelp != null) {
-                  widget.onNavigateToFarmHelp!();
-                } else {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const FarmHelpHubScreen()),
-                  );
-                }
-              },
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(11),
-                    decoration: BoxDecoration(
-                      color: AppColors.greenSurface,
+            // Flagship Feature Card: Search Nearby Farms & Offer to Help (Photo + Animated)
+            AnimatedEntrance(
+              child: AgriCard(
+                padding: const EdgeInsets.all(12),
+                border: Border.all(color: AppColors.primaryGreen, width: 1.5),
+                onTap: () {
+                  if (widget.onNavigateToFarmHelp != null) {
+                    widget.onNavigateToFarmHelp!();
+                  } else {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const FarmHelpHubScreen()),
+                    );
+                  }
+                },
+                child: Row(
+                  children: [
+                    FarmPhotoResolver.buildPhoto(
+                      'assets/images/hero_farm_help.jpg',
+                      width: 78,
+                      height: 78,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Icon(
-                      Icons.volunteer_activism_rounded,
-                      color: AppColors.primaryGreen,
-                      size: 28,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              PulsingLiveBadge(
+                                label: '${ref.watch(farmHelpProvider).opportunities.length} FARMS NEAR YOU',
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+                          const Text(
+                            'Want to Do Farming?',
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                          ),
+                          const Text(
+                            'Visit nearby farms & tap "I Want to Help"',
+                            style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.primaryGreen,
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: const Text(
-                                'FARM SEVA • NEW',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${ref.watch(farmHelpProvider).opportunities.length} nearby farms',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primaryDark,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Want to Do Farming? Help Nearby Farmers',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-                        ),
-                        const Text(
-                          'Search farms near you, visit & offer to help or earn daily wage',
-                          style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.arrow_forward_ios_rounded, size: 15, color: AppColors.primaryGreen),
-                ],
+                    const Icon(Icons.arrow_forward_ios_rounded, size: 15, color: AppColors.primaryGreen),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 18),
@@ -368,23 +344,57 @@ class _ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AgriCard(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            height: 85,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: AppColors.greenSurface,
-              borderRadius: BorderRadius.circular(12),
+    final photoAsset = FarmPhotoResolver.forText('${product.title} ${product.category}');
+    final discountPct = product.originalPricePerKg > product.pricePerKg
+        ? (((product.originalPricePerKg - product.pricePerKg) / product.originalPricePerKg) * 100).round()
+        : 0;
+
+    return AnimatedEntrance(
+      child: AgriCard(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                FarmPhotoResolver.buildPhoto(
+                  photoAsset,
+                  height: 92,
+                  width: double.infinity,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                if (discountPct > 0)
+                  Positioned(
+                    top: 6,
+                    left: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryGreen,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '$discountPct% OFF',
+                        style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                if (product.isOrganic)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.eco_rounded, color: AppColors.primaryGreen, size: 12),
+                    ),
+                  ),
+              ],
             ),
-            child: const Center(
-              child: Icon(Icons.grass_rounded, color: AppColors.primaryGreen, size: 44),
-            ),
-          ),
-          const SizedBox(height: 10),
+            const SizedBox(height: 8),
           InkWell(
             onTap: () => _showFarmerReviewsModal(context, product),
             child: Row(
@@ -439,6 +449,7 @@ class _ProductCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

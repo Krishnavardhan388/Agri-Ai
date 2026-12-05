@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/agri_card.dart';
+import '../../../../core/widgets/visual_animations.dart';
 import '../../../agri_tools/presentation/agri_shield_screen.dart';
 import '../../../agri_tools/presentation/khata_and_schemes_screen.dart';
 import '../../../agri_tools/presentation/soil_npk_screen.dart';
@@ -132,67 +133,76 @@ class FarmerHomeTab extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Quick AI Doctor Banner CTA
-            AgriCard(
-              color: AppColors.primaryGreen,
-              padding: const EdgeInsets.all(18),
-              onTap: onNavigateToDoctor,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text(
-                            'AI CROP DOCTOR',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1,
+            // Quick AI Doctor Banner CTA with Leaf Sample Photo
+            AnimatedEntrance(
+              child: AgriCard(
+                color: AppColors.primaryGreen,
+                padding: const EdgeInsets.all(16),
+                onTap: onNavigateToDoctor,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Text(
+                              'AI CROP DOCTOR',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1,
+                              ),
                             ),
                           ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Scan Leaf in 3 Seconds',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Tap camera to check plant health',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Stack(
+                      alignment: Alignment.bottomRight,
+                      children: [
+                        FarmPhotoResolver.buildPhoto(
+                          'assets/images/crop_doctor_scan.jpg',
+                          width: 72,
+                          height: 72,
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Detect Crop Disease in 3 Seconds',
-                          style: TextStyle(
+                        Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: const BoxDecoration(
                             color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                            shape: BoxShape.circle,
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Tap here to scan leaves with AI camera',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.85),
-                            fontSize: 12,
-                          ),
+                          child: const Icon(Icons.camera_alt_rounded, color: AppColors.primaryGreen, size: 16),
                         ),
                       ],
                     ),
-                  ),
-                  Container(
-                    width: 54,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Icon(
-                      Icons.camera_alt_rounded,
-                      color: AppColors.primaryGreen,
-                      size: 30,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 14),
@@ -439,13 +449,10 @@ class FarmerHomeTab extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'Weather & Farming Advisory',
+                  'Weather & Spray Advisory',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                 ),
-                Text(
-                  '${weather.temperature.toInt()}°C • Clear',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primaryGreen),
-                ),
+                PulsingLiveBadge(label: '${weather.temperature.toInt()}°C LIVE'),
               ],
             ),
             const SizedBox(height: 10),

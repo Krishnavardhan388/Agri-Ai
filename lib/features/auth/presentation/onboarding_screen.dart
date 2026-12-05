@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_strings.dart';
+import '../../../core/widgets/visual_animations.dart';
 import 'role_selection_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -20,13 +21,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       description: AppStrings.onbDesc1,
       icon: Icons.camera_enhance_rounded,
       badgeText: 'AI Powered',
+      photoAsset: 'assets/images/crop_doctor_scan.jpg',
       accentColor: AppColors.primaryGreen,
     ),
     OnboardingItem(
-      title: AppStrings.onbTitle2,
-      description: AppStrings.onbDesc2,
-      icon: Icons.wb_sunny_rounded,
-      badgeText: 'Live Updates',
+      title: 'Help Nearby Farms & Earn',
+      description: 'Search farms near you, visit & help farmers, learn organic farming or earn daily wage.',
+      icon: Icons.volunteer_activism_rounded,
+      badgeText: 'Farm Seva',
+      photoAsset: 'assets/images/hero_farm_help.jpg',
       accentColor: AppColors.earthAmber,
     ),
     OnboardingItem(
@@ -34,6 +37,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       description: AppStrings.onbDesc3,
       icon: Icons.local_shipping_rounded,
       badgeText: 'Direct Marketplace',
+      photoAsset: 'assets/images/farm_tomatoes.jpg',
       accentColor: AppColors.primaryDark,
     ),
   ];
@@ -83,51 +87,69 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        // Visual Circle with Badge
-                        Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Container(
-                              width: 220,
-                              height: 220,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: item.accentColor.withValues(alpha: 0.08),
-                              ),
-                            ),
-                            Container(
-                              width: 170,
-                              height: 170,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: item.accentColor.withValues(alpha: 0.15),
-                              ),
-                              child: Icon(
-                                item.icon,
-                                size: 80,
-                                color: item.accentColor,
-                              ),
-                            ),
-                            Positioned(
-                              top: 10,
-                              right: 20,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        // Visual Photo Card with Animated Entrance & Badge
+                        AnimatedEntrance(
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Container(
+                                width: 250,
+                                height: 220,
                                 decoration: BoxDecoration(
-                                  color: item.accentColor,
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(28),
+                                  border: Border.all(
+                                    color: item.accentColor.withValues(alpha: 0.3),
+                                    width: 3,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: item.accentColor.withValues(alpha: 0.16),
+                                      blurRadius: 20,
+                                      offset: const Offset(0, 10),
+                                    ),
+                                  ],
                                 ),
-                                child: Text(
-                                  item.badgeText,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
+                                child: FarmPhotoResolver.buildPhoto(
+                                  item.photoAsset,
+                                  width: 250,
+                                  height: 220,
+                                  borderRadius: BorderRadius.circular(25),
+                                ),
+                              ),
+                              Positioned(
+                                top: 12,
+                                right: 12,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: item.accentColor,
+                                    borderRadius: BorderRadius.circular(14),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: 0.18),
+                                        blurRadius: 6,
+                                      ),
+                                    ],
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(item.icon, size: 13, color: Colors.white),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        item.badgeText,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 40),
                         Text(
@@ -230,6 +252,7 @@ class OnboardingItem {
   final String description;
   final IconData icon;
   final String badgeText;
+  final String photoAsset;
   final Color accentColor;
 
   const OnboardingItem({
@@ -237,6 +260,7 @@ class OnboardingItem {
     required this.description,
     required this.icon,
     required this.badgeText,
+    required this.photoAsset,
     required this.accentColor,
   });
 }

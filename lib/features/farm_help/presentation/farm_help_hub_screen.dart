@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/agri_card.dart';
 import '../../../core/widgets/custom_button.dart';
+import '../../../core/widgets/visual_animations.dart';
 import '../../auth/domain/user_role.dart';
 import '../../auth/state/auth_provider.dart';
 import '../../smart_farming/state/smart_farming_provider.dart';
@@ -213,6 +214,46 @@ class _FarmHelpHubScreenState extends ConsumerState<FarmHelpHubScreen>
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Visual Hero Strip: Understood by Seeing (Not Reading)
+          AnimatedEntrance(
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _visualStepTile(
+                      Icons.location_searching_rounded,
+                      '1. Pick Farm',
+                      AppColors.primaryGreen,
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted, size: 18),
+                  Expanded(
+                    child: _visualStepTile(
+                      Icons.volunteer_activism_rounded,
+                      '2. Tap Help',
+                      AppColors.earthAmber,
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted, size: 18),
+                  Expanded(
+                    child: _visualStepTile(
+                      Icons.agriculture_rounded,
+                      '3. Visit Farm',
+                      AppColors.primaryDark,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
           // Search Bar
           Container(
             decoration: BoxDecoration(
@@ -375,161 +416,187 @@ class _FarmHelpHubScreenState extends ConsumerState<FarmHelpHubScreen>
     );
   }
 
+  Widget _visualStepTile(IconData icon, String label, Color color) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: color, size: 20),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+        ),
+      ],
+    );
+  }
+
   Widget _buildOpportunityCard(FarmOpportunity opp) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: AgriCard(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top Meta Badges
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.greenSurface,
-                    borderRadius: BorderRadius.circular(8),
+    final photoAsset = FarmPhotoResolver.forText('${opp.cropName} ${opp.taskCategory}');
+
+    return AnimatedEntrance(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: AgriCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Visual Farm Photo Banner with Overlaid Badges
+              Stack(
+                children: [
+                  FarmPhotoResolver.buildPhoto(
+                    photoAsset,
+                    height: 132,
+                    width: double.infinity,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.location_on_rounded, size: 13, color: AppColors.primaryGreen),
-                      const SizedBox(width: 3),
-                      Text(
-                        '${opp.distanceKm} km away',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primaryDark,
-                        ),
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.earthAmber.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    opp.compensationType,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF8D5500),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.location_on_rounded, size: 13, color: AppColors.primaryGreen),
+                          const SizedBox(width: 3),
+                          Text(
+                            '${opp.distanceKm} km away',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primaryDark,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const Spacer(),
-                if (opp.isOrganic)
-                  const Row(
-                    children: [
-                      Icon(Icons.eco_rounded, size: 14, color: AppColors.primaryGreen),
-                      SizedBox(width: 2),
-                      Text('Organic', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primaryGreen)),
-                    ],
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.earthAmber,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        opp.compensationType,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 10),
-
-            Text(
-              opp.title,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${opp.farmName} • ${opp.location}',
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.primaryGreen),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              opp.description,
-              style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.4),
-            ),
-            const SizedBox(height: 10),
-
-            // Farmer + Crop + Spots Row
-            Wrap(
-              spacing: 12,
-              runSpacing: 6,
-              children: [
-                _metaItem(Icons.person_rounded, '${opp.farmerName} (${opp.farmerRating} ★)'),
-                _metaItem(Icons.grass_rounded, opp.cropName),
-                _metaItem(Icons.schedule_rounded, opp.schedule),
-                _metaItem(Icons.group_rounded, '${opp.spotsRemaining} of ${opp.spotsTotal} spots left'),
-              ],
-            ),
-            const SizedBox(height: 10),
-
-            // Compensation Banner
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceVariant,
-                borderRadius: BorderRadius.circular(10),
+                  if (opp.isOrganic)
+                    Positioned(
+                      bottom: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryGreen,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.eco_rounded, size: 12, color: Colors.white),
+                            SizedBox(width: 3),
+                            Text('Organic Farm', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
               ),
-              child: Row(
+              const SizedBox(height: 12),
+
+              Text(
+                opp.title,
+                style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '${opp.farmName} • ${opp.location}',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primaryGreen),
+              ),
+              const SizedBox(height: 8),
+
+              // Visual Metadata Chips (Scan quickly without heavy reading)
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
                 children: [
-                  const Icon(Icons.card_giftcard_rounded, size: 16, color: AppColors.primaryDark),
-                  const SizedBox(width: 6),
+                  _metaItem(Icons.person_rounded, '${opp.farmerName} (${opp.farmerRating} ★)'),
+                  _metaItem(Icons.grass_rounded, opp.cropName),
+                  _metaItem(Icons.schedule_rounded, opp.schedule),
+                  _metaItem(Icons.group_rounded, '${opp.spotsRemaining} spots left'),
+                ],
+              ),
+              const SizedBox(height: 10),
+
+              // Compensation Banner
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.greenSurface,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.card_giftcard_rounded, size: 16, color: AppColors.primaryDark),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        opp.compensationLabel,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primaryDark),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Primary Action Row
+              Row(
+                children: [
                   Expanded(
-                    child: Text(
-                      opp.compensationLabel,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    child: OutlinedButton.icon(
+                      onPressed: () => _openFarmDetailsDialog(opp),
+                      icon: const Icon(Icons.call_outlined, size: 16),
+                      label: const Text('Call / Info'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton.icon(
+                      onPressed: opp.isOpen ? () => _openApplySheet(opp) : null,
+                      icon: const Icon(Icons.volunteer_activism_rounded, size: 18),
+                      label: Text(opp.isOpen ? 'I Want to Help' : 'Spots Filled'),
                     ),
                   ),
                 ],
               ),
-            ),
-            if (opp.perks.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: opp.perks
-                    .map(
-                      (p) => Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Text(p, style: const TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
-                      ),
-                    )
-                    .toList(),
-              ),
             ],
-            const SizedBox(height: 14),
-
-            // Primary Action Row
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _openFarmDetailsDialog(opp),
-                    icon: const Icon(Icons.call_outlined, size: 16),
-                    label: const Text('Details / Call'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: ElevatedButton.icon(
-                    onPressed: opp.isOpen ? () => _openApplySheet(opp) : null,
-                    icon: const Icon(Icons.volunteer_activism_rounded, size: 18),
-                    label: Text(opp.isOpen ? 'I Want to Help' : 'Spots Filled'),
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
