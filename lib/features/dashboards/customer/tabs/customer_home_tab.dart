@@ -5,13 +5,20 @@ import '../../../../core/providers/core_providers.dart';
 import '../../../../core/services/api_client.dart';
 import '../../../../core/widgets/agri_card.dart';
 import '../../../auth/state/auth_provider.dart';
+import '../../../farm_help/presentation/farm_help_hub_screen.dart';
+import '../../../farm_help/state/farm_help_provider.dart';
 import '../../../marketplace/domain/product_model.dart';
 import '../../../marketplace/state/marketplace_provider.dart';
 
 class CustomerHomeTab extends ConsumerStatefulWidget {
   final VoidCallback onNavigateToCart;
+  final VoidCallback? onNavigateToFarmHelp;
 
-  const CustomerHomeTab({super.key, required this.onNavigateToCart});
+  const CustomerHomeTab({
+    super.key,
+    required this.onNavigateToCart,
+    this.onNavigateToFarmHelp,
+  });
 
   @override
   ConsumerState<CustomerHomeTab> createState() => _CustomerHomeTabState();
@@ -169,7 +176,85 @@ class _CustomerHomeTabState extends ConsumerState<CustomerHomeTab> {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
+
+            // Flagship Feature Card: Search Nearby Farms & Offer to Help
+            AgriCard(
+              padding: const EdgeInsets.all(16),
+              border: Border.all(color: AppColors.primaryGreen, width: 1.5),
+              onTap: () {
+                if (widget.onNavigateToFarmHelp != null) {
+                  widget.onNavigateToFarmHelp!();
+                } else {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const FarmHelpHubScreen()),
+                  );
+                }
+              },
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: AppColors.greenSurface,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.volunteer_activism_rounded,
+                      color: AppColors.primaryGreen,
+                      size: 28,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryGreen,
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: const Text(
+                                'FARM SEVA • NEW',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${ref.watch(farmHelpProvider).opportunities.length} nearby farms',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primaryDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Want to Do Farming? Help Nearby Farmers',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                        ),
+                        const Text(
+                          'Search farms near you, visit & offer to help or earn daily wage',
+                          style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.arrow_forward_ios_rounded, size: 15, color: AppColors.primaryGreen),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
 
             // Category Filter Horizontal List
             SizedBox(

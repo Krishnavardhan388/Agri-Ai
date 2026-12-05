@@ -4,6 +4,9 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/agri_card.dart';
 import '../../../mandi_prices/domain/mandi_crop_model.dart';
 import '../../../mandi_prices/presentation/mandi_market_screen.dart';
+import '../../../farm_help/domain/farm_opportunity_model.dart';
+import '../../../farm_help/presentation/farm_help_hub_screen.dart';
+import '../../../farm_help/state/farm_help_provider.dart';
 import '../../../smart_farming/data/weather_service.dart';
 import '../../../smart_farming/domain/disease_risk.dart';
 import '../../../smart_farming/presentation/disease_risk_card.dart';
@@ -262,7 +265,91 @@ class FarmerHomeTab extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
+
+            // Farm Help & Worker Connect Card
+            Builder(
+              builder: (context) {
+                final helpState = ref.watch(farmHelpProvider);
+                final pendingCount = helpState.requests
+                    .where((r) => r.status == HelpRequestStatus.pending)
+                    .length;
+                return AgriCard(
+                  padding: const EdgeInsets.all(14),
+                  border: Border.all(color: AppColors.earthAmber.withValues(alpha: 0.7), width: 1.3),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => FarmHelpHubScreen(initialTabIndex: pendingCount > 0 ? 1 : 0),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.earthAmber.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.volunteer_activism_rounded,
+                          color: Color(0xFF9C5700),
+                          size: 26,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Text(
+                                  'FARM HELP & WORK HUB',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF9C5700),
+                                  ),
+                                ),
+                                if (pendingCount > 0) ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primaryGreen,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      '$pendingCount new request(s)',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            const Text(
+                              'Find & Accept Nearby Farm Helpers',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                            ),
+                            const Text(
+                              'Post farm help needs or accept volunteers who want to assist you',
+                              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.primaryGreen),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 14),
 
             // Crop Profit Calculator
             AgriCard(

@@ -1,3 +1,4 @@
+import math
 import os
 import random
 import uuid
@@ -22,6 +23,11 @@ from backend.models import (
     DilutionCalculationRequest,
     DilutionCalculationResponse,
     DispatchReassignRequest,
+    FarmHelpApplyRequest,
+    FarmHelpRequestResponse,
+    FarmHelpRequestStatusUpdate,
+    FarmOpportunityCreate,
+    FarmOpportunityResponse,
     KycDecisionRequest,
     MandiRateResponse,
     MandiRateUpdateRequest,
@@ -105,6 +111,7 @@ def health_check():
             "total_orders": db_store.count("orders"),
             "recorded_reviews": db_store.count("reviews"),
             "community_posts": db_store.count("community_posts"),
+            "farm_help_opportunities": db_store.count("farm_opportunities"),
         },
     }
 
@@ -1063,6 +1070,209 @@ def trigger_simulation(req: SimulationRunRequest):
 @app.get("/api/v1/simulation/analysis")
 def get_simulation_analysis():
     return feedback_analyzer.analyze_feedback()
+
+
+# ============================================================
+# 13. Nearby Farm Help & Work Exchange (Krishi Seva)
+# ============================================================
+def _haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    r = 6371.0
+    d_lat = math.radians(lat2 - lat1)
+    d_lng = math.radians(lng2 - lng1)
+    a = (
+        math.sin(d_lat / 2) ** 2
+        + math.cos(math.radians(lat1))
+        * math.cos(math.radians(lat2))
+        * math.sin(d_lng / 2) ** 2
+    )
+    return round(2 * r * math.asin(min(1.0, math.sqrt(a))), 1)
+
+
+@app.get("/api/v1/farm-help/opportunities", response_model=List[FarmOpportunityResponse])
+def list_nearby_farm_opportunities(
+    lat: float = Query(default=17.9689),
+    lng: float = Query(default=79.5941),
+    max_km: Optional[float] = Query(default=None),
+    category: Optional[str] = Query(default=None),
+    compensation_type: Optional[str] = Query(default=None),
+    q: Optional[str] = Query(default=None),
+):
+    opps = db_store.find_all("farm_opportunities", sort_by="created_at", desc=True)
+    results: List[Dict[str, Any]] = []
+    q_lower = q.strip().lower() if q else ""
+
+    for opp in opps:
+        if category and category.lower() not in ("all", "all tasks"):
+            if str(opp.get("task_category", "")).lower() != category.lower():
+                continue
+        if compensation_type and compensation_type.lower() not in ("all", "any"):
+            if str(opp.get("compensation_type", "")).lower() != compensation_type.lower():
+                continue
+        if q_lower:
+            hay = " ".join([
+                str(opp.get("farm_name", "")),
+                str(opp.get("farmer_name", "")),
+                str(opp.get("crop_name", "")),
+                str(opp.get("title", "")),
+                str(opp.get("location", "")),
+                str(opp.get("description", "")),
+            ]).lower()
+            if q_lower not in hay:
+                continue
+
+        dist = _haversine_km(
+            lat,
+            lng,
+            float(opp.get("latitude", 17.9689)),
+            float(opp.get("longitude", 79.5941)),
+        )
+        if max_km is not None and dist > max_km:
+            continue
+
+        enriched = dict(opp)
+        enriched["distance_km"] = dist
+        results.append(enriched)
+
+    results.sort(key=lambda item: float(item.get("distance_km", 0.0)))
+    return [FarmOpportunityResponse(**r) for r in results]
+
+
+@app.post(
+    "/api/v1/farm-help/opportunities",
+    response_model=FarmOpportunityResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_farm_opportunity(req: FarmOpportunityCreate):
+    opp_id = f"FARM-HELP-{uuid.uuid4().hex[:6].upper()}"
+    now_iso = datetime.now(timezone.utc).isoformat()
+    doc = {
+        "id": opp_id,
+        "farmer_id": req.farmer_id,
+        "farmer_name": req.farmer_name.strip(),
+        "farmer_phone": req.farmer_phone.strip(),
+        "farmer_rating": 4.9,
+        "farm_name": req.farm_name.strip(),
+        "location": req.location.strip(),
+        "latitude": req.latitude,
+        "longitude": req.longitude,
+        "distance_km": 0.0,
+        "crop_name": req.crop_name.strip(),
+        "title": req.title.strip(),
+        "description": req.description.strip(),
+        "task_category": req.task_category,
+        "compensation_type": req.compensation_type,
+        "compensation_label": req.compensation_label.strip(),
+        "daily_wage_inr": req.daily_wage_inr,
+        "spots_total": max(1, req.spots_total),
+        "spots_filled": 0,
+        "schedule": req.schedule.strip(),
+        "perks": req.perks,
+        "is_organic": req.is_organic,
+        "status": "open",
+        "created_at": now_iso,
+    }
+    db_store.insert_one("farm_opportunities", doc)
+    return FarmOpportunityResponse(**doc)
+
+
+@app.post(
+    "/api/v1/farm-help/opportunities/{opportunity_id}/apply",
+    response_model=FarmHelpRequestResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def apply_to_help_farm(opportunity_id: str, req: FarmHelpApplyRequest):
+    opp = db_store.find_one("farm_opportunities", {"id": opportunity_id})
+    if not opp:
+        raise HTTPException(status_code=404, detail="Farm help opportunity not found.")
+    if opp.get("status") == "closed":
+        raise HTTPException(status_code=400, detail="This farm help listing is currently closed.")
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    req_id = f"REQ-{uuid.uuid4().hex[:6].upper()}"
+    doc = {
+        "id": req_id,
+        "opportunity_id": opportunity_id,
+        "farm_name": opp.get("farm_name", "Partner Farm"),
+        "crop_name": opp.get("crop_name", "Seasonal Crop"),
+        "farmer_id": opp.get("farmer_id", ""),
+        "farmer_name": opp.get("farmer_name", "Partner Farmer"),
+        "farmer_phone": opp.get("farmer_phone", ""),
+        "helper_id": req.helper_id,
+        "helper_name": req.helper_name.strip(),
+        "helper_phone": req.helper_phone.strip(),
+        "helper_location": req.helper_location.strip(),
+        "help_mode": req.help_mode,
+        "availability": req.availability.strip(),
+        "experience_level": req.experience_level.strip(),
+        "message": req.message.strip(),
+        "status": "pending",
+        "farmer_note": None,
+        "created_at": now_iso,
+        "updated_at": now_iso,
+    }
+    db_store.insert_one("farm_help_requests", doc)
+    return FarmHelpRequestResponse(**doc)
+
+
+@app.get("/api/v1/farm-help/requests", response_model=List[FarmHelpRequestResponse])
+def list_farm_help_requests(
+    farmer_id: Optional[str] = Query(default=None),
+    helper_id: Optional[str] = Query(default=None),
+    helper_phone: Optional[str] = Query(default=None),
+    opportunity_id: Optional[str] = Query(default=None),
+):
+    all_reqs = db_store.find_all("farm_help_requests", sort_by="created_at", desc=True)
+    filtered = []
+    for item in all_reqs:
+        if farmer_id and item.get("farmer_id") != farmer_id:
+            continue
+        if helper_id and item.get("helper_id") != helper_id:
+            continue
+        if helper_phone and helper_phone not in str(item.get("helper_phone", "")):
+            continue
+        if opportunity_id and item.get("opportunity_id") != opportunity_id:
+            continue
+        filtered.append(FarmHelpRequestResponse(**item))
+    return filtered
+
+
+@app.patch("/api/v1/farm-help/requests/{request_id}/status", response_model=FarmHelpRequestResponse)
+def update_farm_help_request_status(request_id: str, body: FarmHelpRequestStatusUpdate):
+    existing = db_store.find_one("farm_help_requests", {"id": request_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Farm help request not found.")
+
+    new_status = body.status.strip().lower()
+    if new_status not in ("pending", "accepted", "declined", "completed"):
+        raise HTTPException(status_code=400, detail="Invalid status. Use pending, accepted, declined, or completed.")
+
+    old_status = str(existing.get("status", "pending")).lower()
+    now_iso = datetime.now(timezone.utc).isoformat()
+    set_fields: Dict[str, Any] = {"status": new_status, "updated_at": now_iso}
+    if body.farmer_note is not None:
+        set_fields["farmer_note"] = body.farmer_note.strip()
+
+    updated = db_store.update_one("farm_help_requests", {"id": request_id}, set_fields=set_fields)
+
+    # Adjust filled spots when transitioning to/from accepted
+    opp_id = existing.get("opportunity_id")
+    if opp_id:
+        opp = db_store.find_one("farm_opportunities", {"id": opp_id})
+        if opp:
+            filled = int(opp.get("spots_filled", 0))
+            total = int(opp.get("spots_total", 1))
+            if old_status != "accepted" and new_status == "accepted":
+                filled = min(total, filled + 1)
+            elif old_status == "accepted" and new_status == "declined":
+                filled = max(0, filled - 1)
+            opp_status = "filled" if filled >= total else "open"
+            db_store.update_one(
+                "farm_opportunities",
+                {"id": opp_id},
+                set_fields={"spots_filled": filled, "status": opp_status},
+            )
+
+    return FarmHelpRequestResponse(**(updated or existing))
 
 
 if __name__ == "__main__":

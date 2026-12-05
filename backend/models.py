@@ -358,3 +358,92 @@ class DilutionCalculationResponse(BaseModel):
     ppe_guideline: str
     wind_restriction: str
     estimated_cost_savings_inr: float
+
+
+# ============================================================
+# Nearby Farm Help & Work Exchange (Krishi Seva) Schemas
+# ============================================================
+class FarmOpportunityCreate(BaseModel):
+    farmer_id: str = "user-farmer-ramesh"
+    farmer_name: str
+    farmer_phone: str
+    farm_name: str
+    location: str
+    latitude: float = 17.9689
+    longitude: float = 79.5941
+    crop_name: str
+    title: str
+    description: str
+    task_category: str = "Harvesting"
+    compensation_type: str = "Volunteer & Learn"
+    compensation_label: str = "Farm Meals + Organic Produce + Mentorship"
+    daily_wage_inr: float = 0.0
+    spots_total: int = 3
+    schedule: str = "Morning 6:30 AM – 11:30 AM"
+    perks: List[str] = Field(default_factory=lambda: ["Tools Provided", "Beginner Friendly"])
+    is_organic: bool = True
+
+
+class FarmOpportunityResponse(BaseModel):
+    id: str
+    farmer_id: str
+    farmer_name: str
+    farmer_phone: str
+    farmer_rating: float = 4.9
+    farm_name: str
+    location: str
+    latitude: float
+    longitude: float
+    distance_km: float = 0.0
+    crop_name: str
+    title: str
+    description: str
+    task_category: str
+    compensation_type: str
+    compensation_label: str
+    daily_wage_inr: float = 0.0
+    spots_total: int
+    spots_filled: int = 0
+    schedule: str
+    perks: List[str] = []
+    is_organic: bool = True
+    status: str = "open"
+    created_at: str
+
+
+class FarmHelpApplyRequest(BaseModel):
+    helper_id: str = "helper-current"
+    helper_name: str
+    helper_phone: str
+    helper_location: str = "Nearby Town"
+    help_mode: str = "Volunteer & Learn"
+    availability: str = "This Weekend (Sat–Sun)"
+    experience_level: str = "Beginner (Eager to Learn)"
+    message: str
+
+
+class FarmHelpRequestStatusUpdate(BaseModel):
+    status: str
+    farmer_note: Optional[str] = None
+
+
+class FarmHelpRequestResponse(BaseModel):
+    id: str
+    opportunity_id: str
+    farm_name: str
+    crop_name: str
+    farmer_id: str
+    farmer_name: str
+    farmer_phone: str
+    helper_id: str
+    helper_name: str
+    helper_phone: str
+    helper_location: str
+    help_mode: str
+    availability: str
+    experience_level: str
+    message: str
+    status: str
+    farmer_note: Optional[str] = None
+    created_at: str
+    updated_at: str

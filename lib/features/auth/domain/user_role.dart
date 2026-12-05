@@ -35,9 +35,9 @@ enum UserRole {
   String get description {
     switch (this) {
       case UserRole.farmer:
-        return 'Diagnose crops with AI, monitor mandi prices, and sell harvest at fair rates.';
+        return 'Diagnose crops with AI, monitor mandi prices, invite farm helpers, and sell harvest.';
       case UserRole.customer:
-        return 'Order 100% fresh, organic produce straight from local farmers at transparent prices.';
+        return 'Order fresh farm produce OR search nearby farms to volunteer, learn & help farmers.';
       case UserRole.deliveryPartner:
         return 'Earn by delivering fresh produce from regional farms to customer doorsteps.';
       case UserRole.admin:

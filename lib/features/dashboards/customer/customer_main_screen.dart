@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../farm_help/presentation/farm_help_hub_screen.dart';
 import 'tabs/customer_cart_tab.dart';
 import 'tabs/customer_home_tab.dart';
 import 'tabs/customer_orders_tab.dart';
@@ -19,8 +20,10 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
   Widget build(BuildContext context) {
     final tabs = [
       CustomerHomeTab(
-        onNavigateToCart: () => setState(() => _currentIndex = 1),
+        onNavigateToCart: () => setState(() => _currentIndex = 2),
+        onNavigateToFarmHelp: () => setState(() => _currentIndex = 1),
       ),
+      const FarmHelpHubScreen(showBackButton: false),
       const CustomerCartTab(),
       const CustomerOrdersTab(),
       const CustomerProfileTab(),
@@ -48,8 +51,8 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
           backgroundColor: Colors.white,
           selectedItemColor: AppColors.primaryGreen,
           unselectedItemColor: AppColors.textMuted,
-          selectedFontSize: 12,
-          unselectedFontSize: 11,
+          selectedFontSize: 11.5,
+          unselectedFontSize: 10.5,
           selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
           elevation: 0,
           items: const [
@@ -57,6 +60,11 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
               icon: Icon(Icons.storefront_outlined),
               activeIcon: Icon(Icons.storefront_rounded),
               label: 'Shop',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.volunteer_activism_outlined),
+              activeIcon: Icon(Icons.volunteer_activism_rounded),
+              label: 'Farm Help',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.shopping_cart_outlined),

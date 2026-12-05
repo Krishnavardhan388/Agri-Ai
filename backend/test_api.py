@@ -226,10 +226,12 @@ class TestAgriAiBackend(unittest.TestCase):
         self.assertEqual(calc["tanks_count"], 25.0)
 
     def test_07_serverless_stateless_otp_fallback(self):
-        # Issue an OTP for a new user, simulate missing local DB row (cold container), and verify signed verification_id works
+        # Issue an OTP for a fresh phone number, simulate missing local DB row (cold container), and verify signed verification_id works
+        import random
         from backend.database import db_store
 
-        otp_resp = self.client.post("/api/v1/auth/send-otp", json={"phone": "9876598765"})
+        fresh_phone = f"98765{random.randint(10000, 99999)}"
+        otp_resp = self.client.post("/api/v1/auth/send-otp", json={"phone": fresh_phone})
         self.assertEqual(otp_resp.status_code, 200)
         otp_data = otp_resp.json()
         self.assertFalse(otp_data["account_exists"])
@@ -254,6 +256,69 @@ class TestAgriAiBackend(unittest.TestCase):
             )
             self.assertEqual(verify_resp.status_code, 200)
             self.assertEqual(verify_resp.json()["user"]["name"], "Cold Container User")
+
+    def test_08_farm_help_opportunities_and_applications(self):
+        # 1. Discover nearby farms sorted by distance
+        nearby = self.client.get("/api/v1/farm-help/opportunities?lat=17.9689&lng=79.5941")
+        self.assertEqual(nearby.status_code, 200)
+        opps = nearby.json()
+        self.assertGreaterEqual(len(opps), 4)
+        self.assertLessEqual(opps[0]["distance_km"], opps[-1]["distance_km"])
+
+        # 2. Farmer posts a new farm help listing
+        post_resp = self.client.post(
+            "/api/v1/farm-help/opportunities",
+            json={
+                "farmer_id": "user-farmer-ramesh",
+                "farmer_name": "Ramesh Kumar",
+                "farmer_phone": "+919876543210",
+                "farm_name": "Ramesh Greenhouse Plot",
+                "location": "Geesugonda, Warangal",
+                "latitude": 17.9700,
+                "longitude": 79.5950,
+                "crop_name": "Organic Capsicum",
+                "title": "Greenhouse Drip Check & Harvesting",
+                "description": "Looking for someone eager to learn protected greenhouse farming.",
+                "task_category": "Harvesting",
+                "compensation_type": "Volunteer & Learn",
+                "compensation_label": "Farm Meals + Certificate",
+                "spots_total": 2,
+            },
+        )
+        self.assertEqual(post_resp.status_code, 201)
+        new_opp = post_resp.json()
+        opp_id = new_opp["id"]
+
+        # 3. Helper applies ("I Want to Help")
+        apply_resp = self.client.post(
+            f"/api/v1/farm-help/opportunities/{opp_id}/apply",
+            json={
+                "helper_id": "helper-arjun",
+                "helper_name": "Arjun Verma",
+                "helper_phone": "+919876501234",
+                "helper_location": "Hanamkonda",
+                "help_mode": "Volunteer & Learn",
+                "availability": "This Weekend",
+                "experience_level": "Beginner (Eager to Learn)",
+                "message": "Namaste! I want to do farming and help on your farm.",
+            },
+        )
+        self.assertEqual(apply_resp.status_code, 201)
+        req_id = apply_resp.json()["id"]
+        self.assertEqual(apply_resp.json()["status"], "pending")
+
+        # 4. Farmer accepts the helper request and filled count increments
+        acc_resp = self.client.patch(
+            f"/api/v1/farm-help/requests/{req_id}/status",
+            json={"status": "accepted", "farmer_note": "See you at 6:30 AM!"},
+        )
+        self.assertEqual(acc_resp.status_code, 200)
+        self.assertEqual(acc_resp.json()["status"], "accepted")
+
+        # Confirm spots_filled incremented on the listing
+        refreshed = self.client.get("/api/v1/farm-help/opportunities").json()
+        matched = next(o for o in refreshed if o["id"] == opp_id)
+        self.assertEqual(matched["spots_filled"], 1)
 
 
 if __name__ == "__main__":
