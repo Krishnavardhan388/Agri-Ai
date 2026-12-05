@@ -23,6 +23,9 @@ class WeatherForecast {
   final String advisoryDescription;
   final List<HourlyWeather> hourlyForecast;
 
+  /// True when the values are built-in placeholders, not live weather.
+  final bool isEstimated;
+
   const WeatherForecast({
     required this.locationName,
     required this.temperature,
@@ -35,10 +38,12 @@ class WeatherForecast {
     required this.advisoryTitle,
     required this.advisoryDescription,
     required this.hourlyForecast,
+    this.isEstimated = false,
   });
 
   factory WeatherForecast.initial() {
     return const WeatherForecast(
+      isEstimated: true,
       locationName: 'Warangal, Telangana',
       temperature: 31.0,
       feelsLike: 33.0,

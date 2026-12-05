@@ -58,7 +58,8 @@ class DiagnosisHistoryRepository {
     final updatedList = [result, ...currentList.where((d) => d.id != result.id)];
     await _saveListToCache(updatedList);
 
-    if (userId.isNotEmpty) {
+    // Demo samples stay on the device and are never sent to the server.
+    if (userId.isNotEmpty && !result.isDemo) {
       try {
         await _apiClient.post(
           '/api/v1/crop-doctor/diagnose',

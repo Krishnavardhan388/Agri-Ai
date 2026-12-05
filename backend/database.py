@@ -519,7 +519,7 @@ class UnifiedDatabaseStore:
         if self.count("system_settings") == 0:
             self.insert_one("system_settings", {
                 "id": "global_settings",
-                "gemini_model": "gemini-1.5-flash",
+                "gemini_model": "gemini-3.8-flash",
                 "razorpay_mode": "Test Sandbox",
                 "platform_commission_percent": 3.5,
                 "default_voice_speech_rate": 0.45,

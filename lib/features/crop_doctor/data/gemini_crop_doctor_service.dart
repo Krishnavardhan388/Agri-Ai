@@ -30,7 +30,7 @@ class GeminiCropDoctorService {
     if (apiKey != null && apiKey.isNotEmpty) {
       try {
         final model = GenerativeModel(
-          model: 'gemini-1.5-flash',
+          model: 'gemini-3.8-flash',
           apiKey: apiKey,
           generationConfig: GenerationConfig(
             temperature: 0.2,
@@ -70,6 +70,7 @@ Return ONLY a valid JSON object matching this schema exactly:
         if (rawJson != null && rawJson.isNotEmpty) {
           final cleanJson = rawJson.replaceAll('```json', '').replaceAll('```', '').trim();
           final parsed = jsonDecode(cleanJson) as Map<String, dynamic>;
+          parsed['isDemo'] = false;
           parsed['imagePath'] = localImagePath;
           parsed['diagnosedAt'] = DateTime.now().toIso8601String();
           parsed['id'] = 'diag-${DateTime.now().millisecondsSinceEpoch}';
@@ -120,6 +121,7 @@ Return ONLY a valid JSON object matching this schema exactly:
         ],
         diagnosedAt: DateTime.now(),
         imagePath: localImagePath,
+        isDemo: true,
       ),
       CropDiagnosisResult(
         id: 'diag-${DateTime.now().millisecondsSinceEpoch}',
@@ -148,6 +150,7 @@ Return ONLY a valid JSON object matching this schema exactly:
         ],
         diagnosedAt: DateTime.now(),
         imagePath: localImagePath,
+        isDemo: true,
       ),
       CropDiagnosisResult(
         id: 'diag-${DateTime.now().millisecondsSinceEpoch}',
@@ -174,6 +177,7 @@ Return ONLY a valid JSON object matching this schema exactly:
         ],
         diagnosedAt: DateTime.now(),
         imagePath: localImagePath,
+        isDemo: true,
       ),
     ];
 

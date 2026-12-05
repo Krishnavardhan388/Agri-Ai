@@ -53,7 +53,8 @@ class _DiagnosisResultScreenState extends ConsumerState<DiagnosisResultScreen>
           IconButton(
             icon: const Icon(Icons.share_outlined),
             onPressed: () {
-              final report = 'AGRI AI Diagnosis Report\n'
+              final report = '${result.isDemo ? "DEMO SAMPLE - your photo was not analysed\n" : ""}'
+                  'AGRI AI Diagnosis Report\n'
                   'Crop: ${result.cropName}\n'
                   'Condition: ${result.diseaseName} (${result.severity})\n'
                   'Health Score: ${result.healthScore}/100\n'
@@ -77,6 +78,24 @@ class _DiagnosisResultScreenState extends ConsumerState<DiagnosisResultScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (result.isDemo) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.alertRed.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.alertRed),
+                      ),
+                      child: const Text(
+                        'DEMO RESULT: your photo was not analysed. This is a sample report. '
+                        'Do not spray based on it. Check your Gemini API key and internet, then scan again.',
+                        style: TextStyle(color: AppColors.alertRed, fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
                   // Health Meter & Disease Headline Card
                   Container(
                     padding: const EdgeInsets.all(18),

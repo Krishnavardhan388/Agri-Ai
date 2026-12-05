@@ -655,7 +655,7 @@ def ask_agri_mitra(req: VoiceQueryRequest):
                 f"concisely (2-3 sentences). Live Mandi rates today: Cotton ₹{cotton_rate}/q, Paddy ₹{paddy_rate}/q. "
                 f"Question: {req.query}"
             )
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={gemini_key}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key={gemini_key}"
             with httpx.Client(timeout=8.0) as client:
                 r = client.post(url, json={"contents": [{"parts": [{"text": prompt}]}]})
                 if r.status_code == 200:

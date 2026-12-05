@@ -20,7 +20,7 @@ class AgriAiAdvisoryService {
     if (apiKey != null && apiKey.isNotEmpty) {
       try {
         final model = GenerativeModel(
-          model: 'gemini-1.5-flash',
+          model: 'gemini-3.8-flash',
           apiKey: apiKey,
           systemInstruction: Content.system(
             'You are AGRI MITRA, an expert voice assistant for Indian farmers. '

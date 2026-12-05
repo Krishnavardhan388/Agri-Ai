@@ -184,6 +184,7 @@ class FarmerCropDoctorTab extends ConsumerWidget {
                   _DiagnosisCard(
                     result: CropDiagnosisResult(
                       id: 'demo-1',
+                      isDemo: true,
                       cropName: 'Tomato',
                       diseaseName: 'Early Blight (Alternaria solani)',
                       scientificName: 'Alternaria solani',
@@ -202,6 +203,7 @@ class FarmerCropDoctorTab extends ConsumerWidget {
                   _DiagnosisCard(
                     result: CropDiagnosisResult(
                       id: 'demo-2',
+                      isDemo: true,
                       cropName: 'Cotton',
                       diseaseName: 'Healthy Leaf • Vigorous Growth',
                       scientificName: 'Gossypium hirsutum',
@@ -300,7 +302,7 @@ class _DiagnosisCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            result.diseaseName,
+            result.isDemo ? 'DEMO SAMPLE: ${result.diseaseName}' : result.diseaseName,
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,

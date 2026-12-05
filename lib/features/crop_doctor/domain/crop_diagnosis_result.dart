@@ -13,6 +13,9 @@ class CropDiagnosisResult {
   final DateTime diagnosedAt;
   final String? imagePath;
 
+  /// True for built-in sample results that did not analyse the photo.
+  final bool isDemo;
+
   const CropDiagnosisResult({
     required this.id,
     required this.cropName,
@@ -27,6 +30,7 @@ class CropDiagnosisResult {
     required this.preventiveMeasures,
     required this.diagnosedAt,
     this.imagePath,
+    this.isDemo = false,
   });
 
   bool get isHealthy => healthScore >= 85 || diseaseName.toLowerCase().contains('healthy');
@@ -46,6 +50,7 @@ class CropDiagnosisResult {
       'preventiveMeasures': preventiveMeasures,
       'diagnosedAt': diagnosedAt.toIso8601String(),
       'imagePath': imagePath,
+      'isDemo': isDemo,
     };
   }
 
@@ -66,6 +71,7 @@ class CropDiagnosisResult {
           ? DateTime.tryParse(map['diagnosedAt']) ?? DateTime.now()
           : DateTime.now(),
       imagePath: map['imagePath'],
+      isDemo: map['isDemo'] == true,
     );
   }
 }

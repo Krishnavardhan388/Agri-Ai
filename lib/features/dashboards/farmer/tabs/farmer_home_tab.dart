@@ -5,6 +5,9 @@ import '../../../../core/widgets/agri_card.dart';
 import '../../../mandi_prices/domain/mandi_crop_model.dart';
 import '../../../mandi_prices/presentation/mandi_market_screen.dart';
 import '../../../smart_farming/data/weather_service.dart';
+import '../../../smart_farming/domain/disease_risk.dart';
+import '../../../smart_farming/presentation/disease_risk_card.dart';
+import '../../../smart_farming/presentation/profit_calculator_screen.dart';
 import '../../../smart_farming/state/smart_farming_provider.dart';
 import '../../../voice_assistant/presentation/agri_mitra_voice_screen.dart';
 import '../../../community/presentation/kisan_charcha_screen.dart';
@@ -259,6 +262,27 @@ class FarmerHomeTab extends ConsumerWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 20),
+
+            // Crop Profit Calculator
+            AgriCard(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ProfitCalculatorScreen()),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.calculate_rounded, color: AppColors.primaryGreen),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text('Crop Profit Calculator', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                  Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.primaryGreen),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            DiseaseRiskCard(risk: DiseaseRisk.fromWeather(weather)),
             const SizedBox(height: 20),
 
             // Live Weather & Farming Advisory

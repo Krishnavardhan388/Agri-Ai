@@ -65,6 +65,7 @@ class WeatherService {
         }).toList();
 
         return WeatherForecast(
+          isEstimated: resp['source'] == 'Agricultural Microclimate Fallback',
           locationName: location.formattedAddress,
           temperature: (resp['temperature'] as num?)?.toDouble() ?? 30.0,
           feelsLike: (resp['feels_like'] as num?)?.toDouble() ?? 32.0,
@@ -101,6 +102,7 @@ class WeatherService {
     const isSprayingIdeal = windSpeed <= 15.0 && rainChance <= 20;
 
     return WeatherForecast(
+      isEstimated: true,
       locationName: location.formattedAddress,
       temperature: temp,
       feelsLike: temp + 2.0,
