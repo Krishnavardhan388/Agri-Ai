@@ -147,7 +147,23 @@ class MandiService {
   }
 
   Future<List<MandiComparisonItem>> compareCropAcrossMandis(String cropName) async {
-    await Future.delayed(const Duration(milliseconds: 200));
+    try {
+      final resp = await _apiClient.get(
+        '/api/v1/mandi/compare',
+        queryParameters: {'crop': cropName},
+      );
+      if (resp is List && resp.isNotEmpty) {
+        return resp.whereType<Map>().map((m) {
+          return MandiComparisonItem(
+            mandiName: m['mandi_name']?.toString() ?? 'APMC Yard',
+            district: m['district']?.toString() ?? 'Regional',
+            distanceKm: (m['distance_km'] as num?)?.toDouble() ?? 5.0,
+            modalPricePerQuintal: (m['modal_price_per_quintal'] as num?)?.toDouble() ?? 3500.0,
+            isHighestPrice: m['is_highest_price'] == true,
+          );
+        }).toList();
+      }
+    } catch (_) {}
 
     if (cropName.contains('Cotton')) {
       return const [

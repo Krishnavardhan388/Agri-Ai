@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/agri_card.dart';
+import '../../../agri_tools/presentation/agri_shield_screen.dart';
+import '../../../agri_tools/presentation/khata_and_schemes_screen.dart';
+import '../../../agri_tools/presentation/soil_npk_screen.dart';
+import '../../../agri_tools/presentation/yantra_rental_screen.dart';
 import '../../../mandi_prices/domain/mandi_crop_model.dart';
 import '../../../mandi_prices/presentation/mandi_market_screen.dart';
 import '../../../farm_help/domain/farm_opportunity_model.dart';
@@ -367,6 +371,64 @@ class FarmerHomeTab extends ConsumerWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 18),
+
+            // Farmer-Reviewed Core Tools Grid (AgriShield, Soil NPK, Machinery/Cold Storage, Khata & Schemes)
+            const Text(
+              'Kisan Essential Core Tools (Live Backend)',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            ),
+            const SizedBox(height: 10),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 1.48,
+              children: [
+                _buildCoreToolCard(
+                  context: context,
+                  icon: Icons.verified_user_rounded,
+                  color: AppColors.alertRed,
+                  title: 'AgriShield Guard',
+                  subtitle: 'Check Fake Seeds & Sprays',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const AgriShieldScreen()),
+                  ),
+                ),
+                _buildCoreToolCard(
+                  context: context,
+                  icon: Icons.science_rounded,
+                  color: AppColors.primaryGreen,
+                  title: 'Soil & NPK Plan',
+                  subtitle: 'Exact Urea, DAP & Compost',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SoilNpkScreen()),
+                  ),
+                ),
+                _buildCoreToolCard(
+                  context: context,
+                  icon: Icons.agriculture_rounded,
+                  color: AppColors.earthAmber,
+                  title: 'Tractor & Storage',
+                  subtitle: 'Book Machinery & Cold Chain',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const YantraRentalScreen()),
+                  ),
+                ),
+                _buildCoreToolCard(
+                  context: context,
+                  icon: Icons.account_balance_wallet_rounded,
+                  color: AppColors.healthyTeal,
+                  title: 'Khata & Schemes',
+                  subtitle: 'Profit Ledger + PMFBY Cover',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const KhataAndSchemesScreen()),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 20),
 
             DiseaseRiskCard(risk: DiseaseRisk.fromWeather(weather)),
@@ -676,6 +738,48 @@ class FarmerHomeTab extends ConsumerWidget {
             }),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildCoreToolCard({
+    required BuildContext context,
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return AgriCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: color, size: 20),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+          ),
+        ],
       ),
     );
   }

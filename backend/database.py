@@ -245,6 +245,23 @@ class UnifiedDatabaseStore:
             return self._mongo_db[collection].count_documents(filter_dict or {})
         return len(self.find_all(collection, filter_dict=filter_dict))
 
+    def delete_one(self, collection: str, filter_dict: Dict[str, Any]) -> bool:
+        self.connect()
+        if self.mongo_connected and self._mongo_db is not None:
+            res = self._mongo_db[collection].delete_one(filter_dict)
+            return res.deleted_count > 0
+
+        existing = self.find_one(collection, filter_dict)
+        if not existing:
+            return False
+        doc_id = str(existing.get("id") or existing.get("uid") or existing.get("trip_id"))
+        with self._lock, self._sqlite_conn() as conn:
+            conn.execute(
+                "DELETE FROM doc_store WHERE collection = ? AND doc_id = ?;",
+                (collection, doc_id),
+            )
+        return True
+
     def _seed_initial_data(self):
         now_iso = datetime.now(timezone.utc).isoformat()
 
@@ -644,6 +661,211 @@ class UnifiedDatabaseStore:
                 "created_at": now_iso,
                 "updated_at": now_iso,
             })
+
+        if self.count("input_batches") == 0:
+            batches = [
+                {
+                    "id": "BATCH-BPT-2026A",
+                    "batch_code": "SEED-BPT-2026A",
+                    "product_name": "BPT 5204 Sona Masoori Certified Seed (25 kg)",
+                    "manufacturer": "Telangana State Seeds Dev. Corp (TSSDC)",
+                    "input_type": "Seeds",
+                    "status": "GENUINE",
+                    "expiry_date": "2027-06-30",
+                    "mrp_inr": 1150.0,
+                    "verdict_message": "Verified genuine TSSDC batch. 92% certified germination rate. Fair MRP ₹1,150.",
+                    "reports_count": 0,
+                },
+                {
+                    "id": "BATCH-TOM-ARKA26",
+                    "batch_code": "TOM-ARKA-9921",
+                    "product_name": "Arka Rakshak F1 Hybrid Tomato Seed (10g)",
+                    "manufacturer": "IIHR ICAR Licensed Producer",
+                    "input_type": "Seeds",
+                    "status": "GENUINE",
+                    "expiry_date": "2027-09-15",
+                    "mrp_inr": 420.0,
+                    "verdict_message": "Genuine ICAR-IIHR triple disease-resistant tomato seed batch.",
+                    "reports_count": 0,
+                },
+                {
+                    "id": "BATCH-NEEM-BIO10",
+                    "batch_code": "NEEM-10000-TS88",
+                    "product_name": "Azadirachtin 10,000 ppm Organic Neem Oil (1L)",
+                    "manufacturer": "GreenShield Bio-Agri India",
+                    "input_type": "Bio-Pesticide",
+                    "status": "GENUINE",
+                    "expiry_date": "2027-11-30",
+                    "mrp_inr": 680.0,
+                    "verdict_message": "NPOP Organic Certified batch. Safe for bees and foliar IPM sprays.",
+                    "reports_count": 0,
+                },
+                {
+                    "id": "BATCH-FAKE-777",
+                    "batch_code": "COT-BG2-FAKE77",
+                    "product_name": "Unlicensed Bollgard-II Cotton Packet (Suspected Counterfeit)",
+                    "manufacturer": "Unknown Unverified Packer",
+                    "input_type": "Seeds",
+                    "status": "BLACKLISTED",
+                    "expiry_date": "2025-03-01",
+                    "mrp_inr": 930.0,
+                    "verdict_message": "ALERT: Batch flagged by 14 farmers for failed germination & expired seal. DO NOT BUY!",
+                    "reports_count": 14,
+                },
+            ]
+            for b in batches:
+                self.insert_one("input_batches", b)
+
+        if self.count("yantra_listings") == 0:
+            yantra_items = [
+                {
+                    "id": "YNT-101",
+                    "owner_name": "Srinivas Agro Custom Hiring",
+                    "owner_phone": "+919848055112",
+                    "name": "Mahindra 575 DI Tractor + Rotavator",
+                    "category": "Machinery",
+                    "location": "Geesugonda, Warangal",
+                    "latitude": 17.9820,
+                    "longitude": 79.6180,
+                    "rate_inr": 750.0,
+                    "rate_unit": "hour",
+                    "capacity_label": "45 HP • Operator & Diesel Included",
+                    "is_available": True,
+                    "rating": 4.9,
+                },
+                {
+                    "id": "YNT-102",
+                    "owner_name": "Kakatiya Agri-Drone Collective",
+                    "owner_phone": "+919848066223",
+                    "name": "16L Kisan Spray Drone (DGCA Certified)",
+                    "category": "Drone Spray",
+                    "location": "Hanamkonda Agro Hub",
+                    "latitude": 18.0040,
+                    "longitude": 79.5590,
+                    "rate_inr": 450.0,
+                    "rate_unit": "acre",
+                    "capacity_label": "Sprays 1 acre in 8 mins • Zero drift exposure",
+                    "is_available": True,
+                    "rating": 5.0,
+                },
+                {
+                    "id": "YNT-103",
+                    "owner_name": "Warangal FPO Cold Chain Co-op",
+                    "owner_phone": "+919848077334",
+                    "name": "Solar-Hybrid Cold Storage Chamber (2°C–10°C)",
+                    "category": "Cold Storage",
+                    "location": "Enumamula Market Yard",
+                    "latitude": 17.9590,
+                    "longitude": 79.6290,
+                    "rate_inr": 120.0,
+                    "rate_unit": "quintal/week",
+                    "capacity_label": "38 MT Free Capacity • Chilli, Tomato, Turmeric",
+                    "is_available": True,
+                    "rating": 4.8,
+                },
+                {
+                    "id": "YNT-104",
+                    "owner_name": "Parkal Farm Mechanics",
+                    "owner_phone": "+919848088445",
+                    "name": "Paddy Combine Harvester (Track Type)",
+                    "category": "Machinery",
+                    "location": "Parkal Highway, Warangal",
+                    "latitude": 18.0890,
+                    "longitude": 79.6790,
+                    "rate_inr": 1800.0,
+                    "rate_unit": "hour",
+                    "capacity_label": "Low grain loss (<1.5%) • Wet field capable",
+                    "is_available": True,
+                    "rating": 4.7,
+                },
+            ]
+            for y in yantra_items:
+                self.insert_one("yantra_listings", y)
+
+        if self.count("khata_entries") == 0:
+            khata_items = [
+                {
+                    "id": "KHT-101",
+                    "farmer_id": "user-farmer-ramesh",
+                    "crop_name": "Organic Tomato",
+                    "entry_type": "expense",
+                    "category": "Seeds & Nursery",
+                    "title": "Arka Rakshak Seedlings + Vermicompost",
+                    "amount_inr": 6800.0,
+                    "notes": "2 Acres nursery + organic basal dose",
+                    "created_at": now_iso,
+                },
+                {
+                    "id": "KHT-102",
+                    "farmer_id": "user-farmer-ramesh",
+                    "crop_name": "Organic Tomato",
+                    "entry_type": "expense",
+                    "category": "Labor & Irrigation",
+                    "title": "Drip Staking & Weeding Labor",
+                    "amount_inr": 5400.0,
+                    "notes": "9 helper shifts + drip lateral check",
+                    "created_at": now_iso,
+                },
+                {
+                    "id": "KHT-103",
+                    "farmer_id": "user-farmer-ramesh",
+                    "crop_name": "Organic Tomato",
+                    "entry_type": "income",
+                    "category": "Direct App Sales",
+                    "title": "620 kg Tomatoes Sold via AGRI AI Marketplace",
+                    "amount_inr": 21700.0,
+                    "notes": "Sold @ ₹35/kg direct to Hanamkonda buyers",
+                    "created_at": now_iso,
+                },
+            ]
+            for k in khata_items:
+                self.insert_one("khata_entries", k)
+
+        if self.count("govt_schemes") == 0:
+            schemes = [
+                {
+                    "id": "SCH-PMKISAN",
+                    "name": "PM-KISAN Samman Nidhi",
+                    "benefit": "₹6,000 / year direct DBT in 3 installments",
+                    "category": "Income Support",
+                    "eligibility": "Small & marginal landholding farmer families across India",
+                    "deadline": "Open Year-Round (e-KYC Required)",
+                    "documents": ["Aadhaar Card", "Land Pattadar Passbook", "NPCI-linked Bank Account"],
+                    "status": "eligible",
+                },
+                {
+                    "id": "SCH-PMFBY",
+                    "name": "PMFBY Crop Insurance (Kharif / Rabi)",
+                    "benefit": "Full yield loss cover (1.5%–2% farmer premium only)",
+                    "category": "Crop Insurance",
+                    "eligibility": "All farmers growing notified Paddy, Cotton, Chilli, Maize, Tomato",
+                    "deadline": "31 July (Kharif) / 31 Dec (Rabi)",
+                    "documents": ["Aadhaar Card", "Sowing Certificate", "Bank Passbook", "Land Record"],
+                    "status": "eligible",
+                },
+                {
+                    "id": "SCH-PMKSY",
+                    "name": "PMKSY Micro-Irrigation (Drip & Sprinkler Subsidy)",
+                    "benefit": "55%–90% State + Central Subsidy on Drip Irrigation Kits",
+                    "category": "Irrigation Subsidy",
+                    "eligibility": "Farmers with 0.5 to 12.5 acres & borewell/canal source",
+                    "deadline": "Rolling District Quota",
+                    "documents": ["Land Record", "Soil & Water Test Report", "Aadhaar", "Quotation"],
+                    "status": "eligible",
+                },
+                {
+                    "id": "SCH-SMAM",
+                    "name": "SMAM Farm Mechanization & Kisan Drone Subsidy",
+                    "benefit": "40%–50% Subsidy on Power Tillers, Sprayers & FPO Drones",
+                    "category": "Machinery Subsidy",
+                    "eligibility": "Individual farmers, FPOs & rural agri-entrepreneurs",
+                    "deadline": "Apply via State Agri Dept Portal",
+                    "documents": ["Aadhaar", "Bank Passbook", "RC/Land Record", "Caste Cert (if SC/ST)"],
+                    "status": "eligible",
+                },
+            ]
+            for s in schemes:
+                self.insert_one("govt_schemes", s)
 
         if self.count("system_settings") == 0:
             self.insert_one("system_settings", {

@@ -23,11 +23,14 @@ from backend.models import (
     DilutionCalculationRequest,
     DilutionCalculationResponse,
     DispatchReassignRequest,
+    FakeInputReportCreate,
     FarmHelpApplyRequest,
     FarmHelpRequestResponse,
     FarmHelpRequestStatusUpdate,
     FarmOpportunityCreate,
     FarmOpportunityResponse,
+    InputBatchVerifyResponse,
+    KhataEntryCreate,
     KycDecisionRequest,
     MandiRateResponse,
     MandiRateUpdateRequest,
@@ -43,14 +46,18 @@ from backend.models import (
     ReviewCreate,
     ReviewResponse,
     SatelliteRadarResponse,
+    SchemeTrackRequest,
     SendOtpRequest,
     SendOtpResponse,
     SimulationRunRequest,
     SimulationRunResponse,
+    SoilNpkRequest,
+    SoilNpkResponse,
     SystemSettingsUpdate,
     VerifyOtpAuthRequest,
     VerifyOtpRequest,
     VoiceQueryRequest,
+    YantraBookingCreate,
 )
 from backend.services.auth_service import (
     auth_service,
@@ -638,6 +645,23 @@ def update_mandi_rate(rate_id: str, req: MandiRateUpdateRequest):
     }
     updated = db_store.update_one("mandi_rates", {"id": rate_id}, set_fields=updates)
     return MandiRateResponse(**updated)  # type: ignore
+
+
+@app.get("/api/v1/mandi/compare")
+def compare_mandi_prices(crop: str = Query(default="Cotton")):
+    rows = db_store.find_all("mandi_rates")
+    q = crop.strip().lower()
+    matched = next((r for r in rows if q in str(r.get("crop_name", "")).lower()), None)
+    base_price = float(matched["modal_price"]) if matched else 3500.0
+    yard = str(matched.get("market_yard", "Warangal APMC Mandi")) if matched else "Warangal APMC Mandi"
+    dist = float(matched.get("distance_km", 3.8)) if matched else 3.8
+
+    items = [
+        {"mandi_name": yard, "district": f"Local ({dist} km)", "distance_km": dist, "modal_price_per_quintal": base_price, "is_highest_price": False},
+        {"mandi_name": "Enumamula Central APMC", "district": "Warangal Rural (7.1 km)", "distance_km": 7.1, "modal_price_per_quintal": round(base_price * 1.03, 0), "is_highest_price": True},
+        {"mandi_name": "Karimnagar Regional Yard", "district": "Karimnagar (68 km)", "distance_km": 68.0, "modal_price_per_quintal": round(base_price * 0.985, 0), "is_highest_price": False},
+    ]
+    return items
 
 
 @app.post("/api/v1/voice/ask")
@@ -1273,6 +1297,301 @@ def update_farm_help_request_status(request_id: str, body: FarmHelpRequestStatus
             )
 
     return FarmHelpRequestResponse(**(updated or existing))
+
+
+# ============================================================
+# 14. AgriShield: Fake Seed & Pesticide Batch Verification
+# ============================================================
+@app.get("/api/v1/inputs/batches")
+def list_registered_input_batches():
+    return db_store.find_all("input_batches")
+
+
+@app.get("/api/v1/inputs/verify-batch", response_model=InputBatchVerifyResponse)
+def verify_input_batch(batch_code: str = Query(...)):
+    code = batch_code.strip().upper()
+    batches = db_store.find_all("input_batches")
+    match = next((b for b in batches if str(b.get("batch_code", "")).upper() == code), None)
+    if match:
+        return InputBatchVerifyResponse(**match)
+
+    return InputBatchVerifyResponse(
+        batch_code=code,
+        product_name="Unregistered Batch Code",
+        manufacturer="Not Found in TSSDC / CIB Registry",
+        input_type="Unknown",
+        status="UNKNOWN",
+        expiry_date="N/A",
+        mrp_inr=0.0,
+        verdict_message=(
+            f"Batch '{code}' is NOT in the verified registry. Ask the dealer for a GST bill "
+            "with sealed hologram before paying, or report it below."
+        ),
+        reports_count=0,
+    )
+
+
+@app.post("/api/v1/inputs/report-fake", status_code=status.HTTP_201_CREATED)
+def report_fake_agri_input(req: FakeInputReportCreate):
+    code = req.batch_code.strip().upper()
+    report_id = f"FAKE-{uuid.uuid4().hex[:6].upper()}"
+    now_iso = datetime.now(timezone.utc).isoformat()
+    doc = {
+        "id": report_id,
+        "batch_code": code,
+        "product_name": req.product_name.strip(),
+        "shop_name": req.shop_name.strip(),
+        "district": req.district.strip(),
+        "issue_description": req.issue_description.strip(),
+        "reporter_phone": req.reporter_phone.strip(),
+        "status": "flagged_for_inspector",
+        "created_at": now_iso,
+    }
+    db_store.insert_one("fake_input_reports", doc)
+
+    # Flag batch in registry if it exists, or insert blacklisted alert
+    batches = db_store.find_all("input_batches")
+    existing_batch = next((b for b in batches if str(b.get("batch_code", "")).upper() == code), None)
+    if existing_batch:
+        count = int(existing_batch.get("reports_count", 0)) + 1
+        db_store.update_one(
+            "input_batches",
+            {"id": existing_batch["id"]},
+            set_fields={
+                "reports_count": count,
+                "status": "BLACKLISTED" if count >= 2 else existing_batch.get("status", "UNKNOWN"),
+                "verdict_message": f"Flagged by {count} farmer(s) from {req.district}. Verify carefully before purchase.",
+            },
+        )
+    else:
+        db_store.insert_one("input_batches", {
+            "id": f"BATCH-{uuid.uuid4().hex[:6].upper()}",
+            "batch_code": code,
+            "product_name": req.product_name.strip(),
+            "manufacturer": f"Reported from {req.shop_name.strip()}",
+            "input_type": "Suspected Counterfeit",
+            "status": "BLACKLISTED",
+            "expiry_date": "Unverified",
+            "mrp_inr": 0.0,
+            "verdict_message": f"Reported by farmer in {req.district}: {req.issue_description.strip()}",
+            "reports_count": 1,
+        })
+    return doc
+
+
+# ============================================================
+# 15. Soil Health Card & NPK Fertilizer Planner
+# ============================================================
+@app.post("/api/v1/soil/recommend", response_model=SoilNpkResponse)
+def recommend_soil_fertilizers(req: SoilNpkRequest):
+    # Standard ICAR-style crop NPK targets (kg/ha)
+    targets = {
+        "tomato": (120.0, 60.0, 80.0),
+        "paddy": (100.0, 50.0, 50.0),
+        "cotton": (120.0, 60.0, 60.0),
+        "chilli": (150.0, 75.0, 75.0),
+        "maize": (120.0, 60.0, 40.0),
+    }
+    crop_key = next((k for k in targets if k in req.crop_name.lower()), "tomato")
+    t_n, t_p, t_k = targets[crop_key]
+
+    acre_to_ha = max(0.1, req.acreage) * 0.4047
+    deficit_n = max(0.0, (t_n - req.nitrogen_kg_ha) * acre_to_ha)
+    deficit_p = max(0.0, (t_p - req.phosphorus_kg_ha) * acre_to_ha)
+    deficit_k = max(0.0, (t_k - req.potassium_kg_ha) * acre_to_ha)
+
+    # Convert nutrient needs to DAP (18% N, 46% P), MOP (60% K), Urea (46% N)
+    dap_kg = round(deficit_p / 0.46, 1)
+    n_from_dap = dap_kg * 0.18
+    urea_kg = round(max(0.0, deficit_n - n_from_dap) / 0.46, 1)
+    mop_kg = round(deficit_k / 0.60, 1)
+    organic_compost_kg = round(max(250.0, req.acreage * 500.0), 1)
+
+    est_cost = round(urea_kg * 6.0 + dap_kg * 27.0 + mop_kg * 34.0 + organic_compost_kg * 3.0, 0)
+
+    deficiencies = []
+    if req.nitrogen_kg_ha < 240:
+        deficiencies.append("Low Nitrogen")
+    if req.phosphorus_kg_ha < 20:
+        deficiencies.append("Low Phosphorus")
+    if req.potassium_kg_ha < 140:
+        deficiencies.append("Low Potassium")
+    soil_status = ", ".join(deficiencies) if deficiencies else "Balanced Soil Fertility"
+
+    if req.ph < 6.0:
+        ph_adv = f"Acidic soil (pH {req.ph}). Apply Agricultural Lime @ 200 kg/acre before sowing."
+    elif req.ph > 8.0:
+        ph_adv = f"Alkaline soil (pH {req.ph}). Apply Gypsum @ 250 kg/acre + green manure."
+    else:
+        ph_adv = f"Ideal neutral soil pH ({req.ph}) for {req.crop_name} nutrient uptake."
+
+    report_id = f"SOIL-{uuid.uuid4().hex[:6].upper()}"
+    now_iso = datetime.now(timezone.utc).isoformat()
+    doc = {
+        "id": report_id,
+        "farmer_id": req.farmer_id,
+        "crop_name": req.crop_name,
+        "acreage": req.acreage,
+        "soil_status": soil_status,
+        "ph_advisory": ph_adv,
+        "urea_kg": urea_kg,
+        "dap_kg": dap_kg,
+        "mop_kg": mop_kg,
+        "organic_compost_kg": organic_compost_kg,
+        "estimated_fertilizer_cost_inr": est_cost,
+        "action_steps": [
+            f"Basal dose before planting: Apply {dap_kg} kg DAP + {round(mop_kg / 2, 1)} kg MOP + {organic_compost_kg} kg Vermicompost.",
+            f"Split Urea ({urea_kg} kg total) into 3 doses at Day 15, Day 35, and flowering stage.",
+            "Apply micronutrients (Zinc Sulphate 10 kg/acre) only after soil moisture irrigation.",
+        ],
+        "created_at": now_iso,
+    }
+    db_store.insert_one("soil_reports", doc)
+    return SoilNpkResponse(**doc)
+
+
+@app.get("/api/v1/soil/history")
+def get_soil_history(farmer_id: str = Query(default="user-farmer-ramesh")):
+    reports = db_store.find_all("soil_reports", sort_by="created_at", desc=True)
+    return [r for r in reports if r.get("farmer_id") == farmer_id]
+
+
+# ============================================================
+# 16. Krishi Yantra (Machinery Rental) & Cold Storage Booking
+# ============================================================
+@app.get("/api/v1/yantra/listings")
+def list_yantra_and_storage(
+    lat: float = Query(default=17.9689),
+    lng: float = Query(default=79.5941),
+    category: Optional[str] = Query(default=None),
+):
+    items = db_store.find_all("yantra_listings")
+    results = []
+    for item in items:
+        if category and category.lower() != "all" and item.get("category", "").lower() != category.lower():
+            continue
+        enriched = dict(item)
+        enriched["distance_km"] = _haversine_km(
+            lat, lng, float(item.get("latitude", 17.9689)), float(item.get("longitude", 79.5941))
+        )
+        results.append(enriched)
+    results.sort(key=lambda x: float(x.get("distance_km", 0.0)))
+    return results
+
+
+@app.post("/api/v1/yantra/listings/{listing_id}/book", status_code=status.HTTP_201_CREATED)
+def book_yantra_or_storage(listing_id: str, req: YantraBookingCreate):
+    listing = db_store.find_one("yantra_listings", {"id": listing_id})
+    if not listing:
+        raise HTTPException(status_code=404, detail="Equipment / Cold Storage listing not found.")
+
+    rate = float(listing.get("rate_inr", 500.0))
+    total_cost = round(rate * max(1, req.units_count), 2)
+    booking_id = f"YBK-{uuid.uuid4().hex[:6].upper()}"
+    doc = {
+        "id": booking_id,
+        "listing_id": listing_id,
+        "listing_name": listing["name"],
+        "category": listing["category"],
+        "owner_name": listing["owner_name"],
+        "owner_phone": listing["owner_phone"],
+        "farmer_id": req.farmer_id,
+        "farmer_name": req.farmer_name,
+        "farmer_phone": req.farmer_phone,
+        "booking_date": req.booking_date,
+        "units_count": req.units_count,
+        "rate_unit": listing["rate_unit"],
+        "total_cost_inr": total_cost,
+        "notes": req.notes,
+        "status": "confirmed",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    db_store.insert_one("yantra_bookings", doc)
+    return doc
+
+
+@app.get("/api/v1/yantra/bookings")
+def list_yantra_bookings(farmer_id: Optional[str] = Query(default=None)):
+    rows = db_store.find_all("yantra_bookings", sort_by="created_at", desc=True)
+    if farmer_id:
+        return [r for r in rows if r.get("farmer_id") == farmer_id]
+    return rows
+
+
+# ============================================================
+# 17. Digital Farm Khata Ledger & Govt Schemes Tracker
+# ============================================================
+@app.get("/api/v1/khata/entries")
+def get_khata_ledger(farmer_id: str = Query(default="user-farmer-ramesh")):
+    entries = db_store.find_all("khata_entries", sort_by="created_at", desc=True)
+    filtered = [e for e in entries if e.get("farmer_id") == farmer_id]
+    total_income = sum(float(e.get("amount_inr", 0.0)) for e in filtered if e.get("entry_type") == "income")
+    total_expense = sum(float(e.get("amount_inr", 0.0)) for e in filtered if e.get("entry_type") == "expense")
+    return {
+        "entries": filtered,
+        "total_income_inr": round(total_income, 2),
+        "total_expense_inr": round(total_expense, 2),
+        "net_profit_inr": round(total_income - total_expense, 2),
+    }
+
+
+@app.post("/api/v1/khata/entries", status_code=status.HTTP_201_CREATED)
+def add_khata_entry(req: KhataEntryCreate):
+    entry_id = f"KHT-{uuid.uuid4().hex[:6].upper()}"
+    doc = {
+        "id": entry_id,
+        "farmer_id": req.farmer_id,
+        "crop_name": req.crop_name.strip(),
+        "entry_type": req.entry_type.strip().lower(),
+        "category": req.category.strip(),
+        "title": req.title.strip(),
+        "amount_inr": round(float(req.amount_inr), 2),
+        "notes": req.notes.strip(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    db_store.insert_one("khata_entries", doc)
+    return doc
+
+
+@app.delete("/api/v1/khata/entries/{entry_id}")
+def delete_khata_entry(entry_id: str):
+    deleted = db_store.delete_one("khata_entries", {"id": entry_id})
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Khata entry not found.")
+    return {"deleted": True, "id": entry_id}
+
+
+@app.get("/api/v1/schemes")
+def list_govt_schemes(land_acres: Optional[float] = Query(default=None)):
+    schemes = db_store.find_all("govt_schemes")
+    tracked = {t.get("scheme_id"): t for t in db_store.find_all("scheme_applications")}
+    result = []
+    for s in schemes:
+        item = dict(s)
+        app_rec = tracked.get(s["id"])
+        item["tracked_status"] = app_rec.get("status") if app_rec else None
+        item["eligible_fit"] = True if land_acres is None or land_acres <= 12.5 else s["id"] != "SCH-PMKSY"
+        result.append(item)
+    return result
+
+
+@app.post("/api/v1/schemes/{scheme_id}/track", status_code=status.HTTP_201_CREATED)
+def track_govt_scheme(scheme_id: str, req: SchemeTrackRequest):
+    scheme = db_store.find_one("govt_schemes", {"id": scheme_id})
+    if not scheme:
+        raise HTTPException(status_code=404, detail="Scheme not found.")
+    doc = {
+        "id": f"APP-{scheme_id}-{req.farmer_id}",
+        "scheme_id": scheme_id,
+        "scheme_name": scheme["name"],
+        "farmer_id": req.farmer_id,
+        "farmer_name": req.farmer_name,
+        "land_acres": req.land_acres,
+        "status": "documents_checklist_ready",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    db_store.insert_one("scheme_applications", doc)
+    return doc
 
 
 if __name__ == "__main__":

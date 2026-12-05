@@ -320,6 +320,78 @@ class TestAgriAiBackend(unittest.TestCase):
         matched = next(o for o in refreshed if o["id"] == opp_id)
         self.assertEqual(matched["spots_filled"], 1)
 
+    def test_09_farmer_review_core_features(self):
+        # 1. Mandi Live Compare
+        cmp_resp = self.client.get("/api/v1/mandi/compare?crop=Cotton")
+        self.assertEqual(cmp_resp.status_code, 200)
+        self.assertGreaterEqual(len(cmp_resp.json()), 3)
+
+        # 2. AgriShield Seed & Pesticide Batch Verification + Fake Report
+        genuine = self.client.get("/api/v1/inputs/verify-batch?batch_code=SEED-BPT-2026A")
+        self.assertEqual(genuine.status_code, 200)
+        self.assertEqual(genuine.json()["status"], "GENUINE")
+
+        fake = self.client.get("/api/v1/inputs/verify-batch?batch_code=COT-BG2-FAKE77")
+        self.assertEqual(fake.status_code, 200)
+        self.assertEqual(fake.json()["status"], "BLACKLISTED")
+
+        # 3. Soil Health & NPK Fertilizer Planner
+        soil = self.client.post(
+            "/api/v1/soil/recommend",
+            json={
+                "farmer_id": "user-farmer-ramesh",
+                "crop_name": "Tomato",
+                "acreage": 2.0,
+                "nitrogen_kg_ha": 180.0,
+                "phosphorus_kg_ha": 15.0,
+                "potassium_kg_ha": 120.0,
+                "ph": 5.8,
+            },
+        )
+        self.assertEqual(soil.status_code, 200)
+        self.assertGreater(soil.json()["dap_kg"], 0)
+        self.assertIn("Acidic", soil.json()["ph_advisory"])
+
+        # 4. Krishi Yantra Machinery & Cold Storage Booking
+        yantra_list = self.client.get("/api/v1/yantra/listings?lat=17.9689&lng=79.5941").json()
+        self.assertGreaterEqual(len(yantra_list), 4)
+        book_resp = self.client.post(
+            f"/api/v1/yantra/listings/{yantra_list[0]['id']}/book",
+            json={
+                "farmer_id": "user-farmer-ramesh",
+                "farmer_name": "Ramesh Kumar",
+                "farmer_phone": "+919876543210",
+                "booking_date": "2026-12-08",
+                "units_count": 3,
+            },
+        )
+        self.assertEqual(book_resp.status_code, 201)
+        self.assertEqual(book_resp.json()["status"], "confirmed")
+
+        # 5. Digital Khata Ledger + Govt Schemes Tracker
+        add_khata = self.client.post(
+            "/api/v1/khata/entries",
+            json={
+                "farmer_id": "user-farmer-ramesh",
+                "crop_name": "Organic Tomato",
+                "entry_type": "expense",
+                "category": "Fertilizer",
+                "title": "Vermicompost 500kg",
+                "amount_inr": 1500.0,
+            },
+        )
+        self.assertEqual(add_khata.status_code, 201)
+        ledger = self.client.get("/api/v1/khata/entries?farmer_id=user-farmer-ramesh").json()
+        self.assertGreater(len(ledger["entries"]), 0)
+
+        schemes = self.client.get("/api/v1/schemes").json()
+        self.assertGreaterEqual(len(schemes), 4)
+        track = self.client.post(
+            f"/api/v1/schemes/{schemes[0]['id']}/track",
+            json={"farmer_id": "user-farmer-ramesh", "farmer_name": "Ramesh Kumar", "land_acres": 3.5},
+        )
+        self.assertEqual(track.status_code, 201)
+
 
 if __name__ == "__main__":
     unittest.main()

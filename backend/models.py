@@ -447,3 +447,81 @@ class FarmHelpRequestResponse(BaseModel):
     farmer_note: Optional[str] = None
     created_at: str
     updated_at: str
+
+
+# ============================================================
+# Farmer-Requested Core Features:
+# 1. Input Batch / Fake Seed & Pesticide Guard
+# 2. Soil Health & NPK Fertilizer Planner
+# 3. Krishi Yantra (Machinery Rental) & Cold Storage Booking
+# 4. Digital Farm Khata Ledger & Govt Schemes Tracker
+# ============================================================
+class InputBatchVerifyResponse(BaseModel):
+    batch_code: str
+    product_name: str
+    manufacturer: str
+    input_type: str
+    status: str  # GENUINE | EXPIRED | BLACKLISTED | UNKNOWN
+    expiry_date: str
+    mrp_inr: float
+    verdict_message: str
+    reports_count: int = 0
+
+
+class FakeInputReportCreate(BaseModel):
+    batch_code: str
+    product_name: str
+    shop_name: str
+    district: str
+    issue_description: str
+    reporter_phone: str = "+919876543210"
+
+
+class SoilNpkRequest(BaseModel):
+    farmer_id: str = "user-farmer-ramesh"
+    crop_name: str
+    acreage: float = 2.0
+    nitrogen_kg_ha: float
+    phosphorus_kg_ha: float
+    potassium_kg_ha: float
+    ph: float = 6.8
+
+
+class SoilNpkResponse(BaseModel):
+    id: str
+    crop_name: str
+    acreage: float
+    soil_status: str
+    ph_advisory: str
+    urea_kg: float
+    dap_kg: float
+    mop_kg: float
+    organic_compost_kg: float
+    estimated_fertilizer_cost_inr: float
+    action_steps: List[str]
+    created_at: str
+
+
+class YantraBookingCreate(BaseModel):
+    farmer_id: str = "user-farmer-ramesh"
+    farmer_name: str
+    farmer_phone: str
+    booking_date: str
+    units_count: int = 4  # hours for machinery or quintals for cold storage
+    notes: str = ""
+
+
+class KhataEntryCreate(BaseModel):
+    farmer_id: str = "user-farmer-ramesh"
+    crop_name: str
+    entry_type: str  # income | expense
+    category: str
+    title: str
+    amount_inr: float
+    notes: str = ""
+
+
+class SchemeTrackRequest(BaseModel):
+    farmer_id: str = "user-farmer-ramesh"
+    farmer_name: str = "Ramesh Kumar"
+    land_acres: float = 3.5
