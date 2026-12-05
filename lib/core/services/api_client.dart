@@ -122,7 +122,7 @@ class ApiClient {
   Future<dynamic> get(String path, {Map<String, String>? queryParameters}) async {
     final resp = await _client
         .get(_buildUri(path, queryParameters), headers: _headers())
-        .timeout(const Duration(seconds: 10));
+        .timeout(const Duration(seconds: 25));
     return _decodeResponse(resp);
   }
 
@@ -133,7 +133,7 @@ class ApiClient {
           headers: _headers(),
           body: body == null ? null : jsonEncode(body),
         )
-        .timeout(const Duration(seconds: 12));
+        .timeout(const Duration(seconds: 30));
     return _decodeResponse(resp);
   }
 
@@ -144,7 +144,7 @@ class ApiClient {
           headers: _headers(),
           body: body == null ? null : jsonEncode(body),
         )
-        .timeout(const Duration(seconds: 10));
+        .timeout(const Duration(seconds: 30));
     return _decodeResponse(resp);
   }
 
@@ -155,7 +155,7 @@ class ApiClient {
           headers: _headers(),
           body: body == null ? null : jsonEncode(body),
         )
-        .timeout(const Duration(seconds: 10));
+        .timeout(const Duration(seconds: 30));
     return _decodeResponse(resp);
   }
 

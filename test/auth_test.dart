@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -7,6 +9,8 @@ import 'package:agri_ai/core/services/api_client.dart';
 import 'package:agri_ai/core/services/local_storage_service.dart';
 import 'package:agri_ai/features/auth/data/auth_repository.dart';
 import 'package:agri_ai/features/auth/domain/user_role.dart';
+import 'package:agri_ai/features/auth/presentation/login_screen.dart';
+import 'package:agri_ai/features/auth/presentation/otp_verification_sheet.dart';
 import 'package:agri_ai/features/auth/state/auth_provider.dart';
 
 void main() {
@@ -214,5 +218,40 @@ void main() {
     );
     expect(registered, true);
     expect(notifier.state.user?.name, 'Startup Founder');
+    expect(repository.getSavedUserSync()?.name, 'Startup Founder');
+  });
+
+  testWidgets('LoginScreen & OtpVerificationSheet support real-time OTP paste flow', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localStorageProvider.overrideWithValue(localStorage),
+          authRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const MaterialApp(
+          home: LoginScreen(initialRole: UserRole.farmer),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.text('API Server Online'), findsOneWidget);
+    expect(find.text('Send Verification OTP'), findsOneWidget);
+
+    await tester.tap(find.text('Send Verification OTP'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OtpVerificationSheet), findsOneWidget);
+    expect(find.text('Your Full Name (New Account)'), findsOneWidget);
+    // 6 OTP digit boxes + 2 new-account profile fields = 8 TextFields
+    final otpBoxes = find.descendant(
+      of: find.byType(OtpVerificationSheet),
+      matching: find.byType(TextField),
+    );
+    expect(otpBoxes, findsNWidgets(8));
+
+    // Close sheet cleanly before test finishes so periodic timer is disposed
+    Navigator.of(tester.element(find.byType(OtpVerificationSheet))).pop();
+    await tester.pumpAndSettle();
   });
 }

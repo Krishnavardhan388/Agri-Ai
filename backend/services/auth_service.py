@@ -66,6 +66,26 @@ def sanitize_user_for_response(user_doc: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _sign_otp_payload(payload: Dict[str, Any]) -> str:
+    payload_bytes = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+    sig = hmac.new(_secret_key(), payload_bytes, hashlib.sha256).hexdigest()
+    return f"OTP-{payload_bytes.decode('utf-8')}.{sig}"
+
+
+def _verify_otp_token_payload(verification_id: str) -> Optional[Dict[str, Any]]:
+    try:
+        if not verification_id.startswith("OTP-") or "." not in verification_id:
+            return None
+        body = verification_id[4:]
+        payload_b64, sig = body.split(".", 1)
+        expected_sig = hmac.new(_secret_key(), payload_b64.encode("utf-8"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, expected_sig):
+            return None
+        return json.loads(base64.urlsafe_b64decode(payload_b64.encode("utf-8")).decode("utf-8"))
+    except Exception:
+        return None
+
+
 class AuthService:
     OTP_EXPIRY_MINUTES = 5
     MAX_OTP_ATTEMPTS = 5
@@ -73,11 +93,18 @@ class AuthService:
     def request_otp(self, phone: str) -> Dict[str, Any]:
         e164_phone = normalize_phone_e164(phone)
         otp_code = sms_service.generate_otp()
-        verification_id = f"OTP-{uuid.uuid4().hex[:10].upper()}"
         now = datetime.now(timezone.utc)
         expires_at = now + timedelta(minutes=self.OTP_EXPIRY_MINUTES)
 
         salt, otp_hash = hash_pin(otp_code)
+        nonce = uuid.uuid4().hex[:10].upper()
+        verification_id = _sign_otp_payload({
+            "n": nonce,
+            "p": e164_phone,
+            "s": salt,
+            "h": otp_hash,
+            "e": int(expires_at.timestamp()),
+        })
 
         db_store.insert_one("otp_sessions", {
             "id": verification_id,
@@ -91,6 +118,7 @@ class AuthService:
             "expires_at_iso": expires_at.isoformat(),
         })
 
+        existing_user = db_store.find_one("users", {"phone": e164_phone})
         sms_result = sms_service.send_otp_sms(e164_phone, otp_code)
         sms_sent = bool(sms_result.get("sms_sent"))
 
@@ -101,6 +129,9 @@ class AuthService:
             "provider": sms_result.get("provider", "Fast2SMS"),
             "expires_in_seconds": self.OTP_EXPIRY_MINUTES * 60,
             "message": sms_result.get("message", "OTP generated"),
+            "account_exists": existing_user is not None,
+            "existing_role": existing_user.get("role") if existing_user else None,
+            "existing_name": existing_user.get("name") if existing_user else None,
         }
 
         # IMPORTANT: Only return diagnostic preview OTP when live SMS gateway is NOT yet configured,
@@ -119,30 +150,51 @@ class AuthService:
         location: Optional[str] = None,
     ) -> Dict[str, Any]:
         session = db_store.find_one("otp_sessions", {"id": verification_id})
-        if not session:
+        token_payload = _verify_otp_token_payload(verification_id)
+
+        if not session and not token_payload:
             raise ValueError("Invalid or expired verification session. Please request a new OTP.")
 
-        if session.get("verified"):
-            raise ValueError("OTP already used. Please request a fresh verification code.")
+        if session:
+            if session.get("verified"):
+                raise ValueError("OTP already used. Please request a fresh verification code.")
 
-        attempts = int(session.get("attempts", 0))
-        if attempts >= self.MAX_OTP_ATTEMPTS:
-            raise ValueError("Maximum OTP attempts exceeded. Please request a new OTP.")
+            attempts = int(session.get("attempts", 0))
+            if attempts >= self.MAX_OTP_ATTEMPTS:
+                raise ValueError("Maximum OTP attempts exceeded. Please request a new OTP.")
 
-        expires_iso = session.get("expires_at_iso")
-        if expires_iso:
-            exp_dt = datetime.fromisoformat(str(expires_iso))
-            if datetime.now(timezone.utc) > exp_dt:
+            expires_iso = session.get("expires_at_iso")
+            if expires_iso:
+                exp_dt = datetime.fromisoformat(str(expires_iso))
+                if datetime.now(timezone.utc) > exp_dt:
+                    raise ValueError("OTP expired (5 min limit). Please resend verification SMS.")
+
+            if not verify_pin(sms_code.strip(), session["otp_salt"], session["otp_hash"]):
+                db_store.update_one("otp_sessions", {"id": verification_id}, inc_fields={"attempts": 1})
+                remaining = max(0, self.MAX_OTP_ATTEMPTS - (attempts + 1))
+                raise ValueError(f"Incorrect 6-digit OTP code. {remaining} attempt(s) remaining.")
+
+            db_store.update_one("otp_sessions", {"id": verification_id}, set_fields={"verified": True})
+            phone = session["phone"]
+        else:
+            # Serverless stateless fallback if OTP was generated on a different cold container without MongoDB
+            assert token_payload is not None
+            if int(token_payload.get("e", 0)) < int(datetime.now(timezone.utc).timestamp()):
                 raise ValueError("OTP expired (5 min limit). Please resend verification SMS.")
+            if not verify_pin(sms_code.strip(), token_payload["s"], token_payload["h"]):
+                raise ValueError("Incorrect 6-digit OTP code. Please check and try again.")
+            phone = token_payload["p"]
+            db_store.insert_one("otp_sessions", {
+                "id": verification_id,
+                "phone": phone,
+                "otp_salt": token_payload["s"],
+                "otp_hash": token_payload["h"],
+                "attempts": 0,
+                "verified": True,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "expires_at_iso": datetime.fromtimestamp(int(token_payload["e"]), tz=timezone.utc).isoformat(),
+            })
 
-        if not verify_pin(sms_code.strip(), session["otp_salt"], session["otp_hash"]):
-            db_store.update_one("otp_sessions", {"id": verification_id}, inc_fields={"attempts": 1})
-            remaining = max(0, self.MAX_OTP_ATTEMPTS - (attempts + 1))
-            raise ValueError(f"Incorrect 6-digit OTP code. {remaining} attempt(s) remaining.")
-
-        db_store.update_one("otp_sessions", {"id": verification_id}, set_fields={"verified": True})
-
-        phone = session["phone"]
         existing_user = db_store.find_one("users", {"phone": phone})
         now_iso = datetime.now(timezone.utc).isoformat()
 

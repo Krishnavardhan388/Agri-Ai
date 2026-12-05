@@ -29,11 +29,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _useOtpLogin = true;
 
+  static const Map<UserRole, String> _demoPhones = {
+    UserRole.farmer: '9876543210',
+    UserRole.customer: '9876512345',
+    UserRole.deliveryPartner: '9876522114',
+    UserRole.admin: '9999900000',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _phoneController.text = _demoPhones[widget.initialRole] ?? '9876543210';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final notifier = ref.read(authProvider.notifier);
+      notifier.setRole(widget.initialRole);
+      notifier.refreshBackendHealth();
+    });
+  }
+
   @override
   void dispose() {
     _phoneController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  void _selectDemoRole(UserRole role) {
+    ref.read(authProvider.notifier).setRole(role);
+    setState(() {
+      _phoneController.text = _demoPhones[role] ?? '9876543210';
+      _passwordController.text = '123456';
+    });
   }
 
   void _navigateToDashboard(UserRole role) {
@@ -179,7 +206,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     children: [
                       Expanded(
                         child: GestureDetector(
-                          onTap: () => setState(() => _useOtpLogin = true),
+                          onTap: () {
+                            ref.read(authProvider.notifier).clearError();
+                            setState(() => _useOtpLogin = true);
+                          },
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             decoration: BoxDecoration(
@@ -209,7 +239,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       Expanded(
                         child: GestureDetector(
-                          onTap: () => setState(() => _useOtpLogin = false),
+                          onTap: () {
+                            ref.read(authProvider.notifier).clearError();
+                            setState(() => _useOtpLogin = false);
+                          },
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             decoration: BoxDecoration(
@@ -272,16 +305,57 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                 CustomTextField(
                   controller: _phoneController,
-                  label: 'Registered Mobile Number',
+                  label: 'Mobile Number (India +91)',
                   hint: '10-digit mobile number',
                   keyboardType: TextInputType.phone,
                   prefixIcon: Icons.phone_android_rounded,
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.clear_rounded, size: 18, color: AppColors.textSecondary),
+                    tooltip: 'Clear number',
+                    onPressed: () {
+                      ref.read(authProvider.notifier).clearError();
+                      _phoneController.clear();
+                    },
+                  ),
                   validator: (value) {
-                    if (value == null || value.trim().length < 10) {
+                    final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
+                    if (digits.length < 10) {
                       return 'Enter a valid 10-digit mobile number';
                     }
                     return null;
                   },
+                ),
+                const SizedBox(height: 10),
+
+                // Quick Role Switcher / Demo Account Chips
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: UserRole.values.map((role) {
+                    final isSelected = activeRole == role;
+                    return InkWell(
+                      onTap: () => _selectDemoRole(role),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: isSelected ? AppColors.greenSurface : Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: isSelected ? AppColors.primaryGreen : AppColors.border,
+                          ),
+                        ),
+                        child: Text(
+                          '${role.shortName} Demo',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                            color: isSelected ? AppColors.primaryDark : AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
                 ),
                 const SizedBox(height: 16),
 
@@ -324,6 +398,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       GestureDetector(
                         onTap: () {
+                          ref.read(authProvider.notifier).clearError();
                           Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => const RegisterScreen(),
@@ -344,65 +419,92 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 22),
 
                 // Live Startup Backend & Database Connectivity Indicator
-                if (authState.backendHealth != null)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              if (authState.isCheckingHealth && authState.backendHealth == null)
+                                const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              else
                                 Icon(
-                                  authState.backendHealth!.online ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
+                                  (authState.backendHealth?.online ?? false)
+                                      ? Icons.cloud_done_rounded
+                                      : Icons.cloud_off_rounded,
                                   size: 16,
-                                  color: authState.backendHealth!.online ? AppColors.primaryGreen : AppColors.alertRed,
+                                  color: (authState.backendHealth?.online ?? false)
+                                      ? AppColors.primaryGreen
+                                      : AppColors.alertRed,
                                 ),
-                                const SizedBox(width: 6),
+                              const SizedBox(width: 6),
+                              Text(
+                                authState.isCheckingHealth && authState.backendHealth == null
+                                    ? 'Connecting to Live Server...'
+                                    : (authState.backendHealth?.online ?? false)
+                                        ? 'API Server Online'
+                                        : 'API Server Unreachable (Tap Retry)',
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                          InkWell(
+                            onTap: () => ref.read(authProvider.notifier).refreshBackendHealth(),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.refresh_rounded, size: 14, color: AppColors.primaryGreen),
+                                const SizedBox(width: 2),
                                 Text(
-                                  authState.backendHealth!.online ? 'API Server Online' : 'API Server Unreachable',
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                  authState.isCheckingHealth ? 'Checking...' : 'Check',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.primaryGreen,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ],
                             ),
-                            InkWell(
-                              onTap: () => ref.read(authProvider.notifier).refreshBackendHealth(),
-                              child: const Row(
-                                children: [
-                                  Icon(Icons.refresh_rounded, size: 14, color: AppColors.primaryGreen),
-                                  SizedBox(width: 2),
-                                  Text('Check', style: TextStyle(fontSize: 11, color: AppColors.primaryGreen, fontWeight: FontWeight.bold)),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
+                      ),
+                      if (authState.backendHealth != null) ...[
                         const SizedBox(height: 6),
                         Text(
                           'Database: ${authState.backendHealth!.databaseLabel}',
                           style: TextStyle(
                             fontSize: 11,
-                            color: authState.backendHealth!.mongoConnected ? AppColors.primaryDark : AppColors.textSecondary,
+                            color: authState.backendHealth!.mongoConnected
+                                ? AppColors.primaryDark
+                                : AppColors.textSecondary,
                           ),
                         ),
                         Text(
                           'SMS OTP: ${authState.backendHealth!.smsGatewayLabel}',
                           style: TextStyle(
                             fontSize: 11,
-                            color: authState.backendHealth!.smsGatewayActive ? AppColors.primaryDark : AppColors.textSecondary,
+                            color: authState.backendHealth!.smsGatewayActive
+                                ? AppColors.primaryDark
+                                : AppColors.textSecondary,
                           ),
                         ),
                       ],
-                    ),
+                    ],
                   ),
+                ),
               ],
             ),
           ),

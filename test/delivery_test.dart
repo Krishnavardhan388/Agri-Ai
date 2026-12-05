@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:agri_ai/core/services/api_client.dart';
 import 'package:agri_ai/features/orders_delivery/domain/delivery_task_model.dart';
 import 'package:agri_ai/features/orders_delivery/data/delivery_repository.dart';
 import 'package:agri_ai/features/orders_delivery/data/map_navigation_service.dart';
@@ -9,7 +12,10 @@ void main() {
     late DeliveryRepository repository;
 
     setUp(() {
-      repository = DeliveryRepository();
+      final offlineClient = ApiClient(
+        client: MockClient((_) async => http.Response('Offline', 503)),
+      );
+      repository = DeliveryRepository(apiClient: offlineClient);
     });
 
     test('DeliveryTask model toMap and fromMap serialization', () {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/services/api_client.dart';
 import '../../../core/services/firebase_service.dart';
@@ -11,6 +12,8 @@ class OtpDispatchResult {
   final bool smsSent;
   final String provider;
   final String message;
+  final bool accountExists;
+  final String? existingName;
   final String? sandboxOtpPreview;
 
   const OtpDispatchResult({
@@ -19,6 +22,8 @@ class OtpDispatchResult {
     required this.smsSent,
     required this.provider,
     required this.message,
+    this.accountExists = false,
+    this.existingName,
     this.sandboxOtpPreview,
   });
 }
@@ -55,6 +60,8 @@ abstract class AuthRepository {
   Future<BackendHealthStatus> checkBackendHealth();
 
   Future<void> signOut();
+
+  UserModel? getSavedUserSync();
 
   Future<UserModel?> getCurrentUser();
 }
@@ -98,6 +105,20 @@ class FirebaseAuthRepository implements AuthRepository {
     );
   }
 
+  String _formatAuthError(Object error) {
+    if (error is TimeoutException) {
+      return 'Server took too long to wake up. Please tap again.';
+    }
+    if (error is ApiException) {
+      return error.message;
+    }
+    final raw = error.toString().replaceAll('Exception: ', '');
+    if (raw.contains('SocketException') || raw.contains('Failed host lookup') || raw.contains('ClientException')) {
+      return 'Cannot reach live auth server. Please check your internet connection and retry.';
+    }
+    return raw;
+  }
+
   @override
   Future<BackendHealthStatus> checkBackendHealth() {
     return _apiClient.checkHealth();
@@ -125,6 +146,8 @@ class FirebaseAuthRepository implements AuthRepository {
         smsSent: data['sms_sent'] == true,
         provider: data['provider']?.toString() ?? 'Fast2SMS',
         message: data['message']?.toString() ?? 'OTP created.',
+        accountExists: data['account_exists'] == true,
+        existingName: data['existing_name']?.toString(),
         sandboxOtpPreview: data['sandbox_otp_preview']?.toString(),
       );
 
@@ -135,7 +158,7 @@ class FirebaseAuthRepository implements AuthRepository {
       onCodeSent(result.verificationId);
       return result;
     } catch (e) {
-      final errMsg = e.toString().replaceAll('Exception: ', '');
+      final errMsg = _formatAuthError(e);
       onError(errMsg);
       return OtpDispatchResult(
         verificationId: '',
@@ -155,25 +178,29 @@ class FirebaseAuthRepository implements AuthRepository {
     String? name,
     String? location,
   }) async {
-    final data = await _apiClient.post(
-      '/api/v1/auth/verify-otp',
-      body: {
-        'verification_id': verificationId,
-        'sms_code': smsCode.trim(),
-        'role': role.name,
-        if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
-        if (location != null && location.trim().isNotEmpty) 'location': location.trim(),
-      },
-    );
+    try {
+      final data = await _apiClient.post(
+        '/api/v1/auth/verify-otp',
+        body: {
+          'verification_id': verificationId,
+          'sms_code': smsCode.trim(),
+          'role': role.name,
+          if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+          if (location != null && location.trim().isNotEmpty) 'location': location.trim(),
+        },
+      );
 
-    if (data is! Map<String, dynamic> || data['user'] == null) {
-      throw ApiException('Invalid authentication response from server.');
+      if (data is! Map<String, dynamic> || data['user'] == null) {
+        throw ApiException('Invalid authentication response from server.');
+      }
+
+      final user = _userFromJson(Map<String, dynamic>.from(data['user'] as Map));
+      final token = data['access_token']?.toString();
+      await localStorage.saveUserSession(user, token: token);
+      return user;
+    } catch (e) {
+      throw ApiException(_formatAuthError(e));
     }
-
-    final user = _userFromJson(Map<String, dynamic>.from(data['user'] as Map));
-    final token = data['access_token']?.toString();
-    await localStorage.saveUserSession(user, token: token);
-    return user;
   }
 
   @override
@@ -182,23 +209,27 @@ class FirebaseAuthRepository implements AuthRepository {
     required String pin,
     required UserRole role,
   }) async {
-    final data = await _apiClient.post(
-      '/api/v1/auth/login-pin',
-      body: {
-        'phone': phoneNumber.trim(),
-        'pin': pin.trim(),
-        'role': role.name,
-      },
-    );
+    try {
+      final data = await _apiClient.post(
+        '/api/v1/auth/login-pin',
+        body: {
+          'phone': phoneNumber.trim(),
+          'pin': pin.trim(),
+          'role': role.name,
+        },
+      );
 
-    if (data is! Map<String, dynamic> || data['user'] == null) {
-      throw ApiException('Invalid login response from server.');
+      if (data is! Map<String, dynamic> || data['user'] == null) {
+        throw ApiException('Invalid login response from server.');
+      }
+
+      final user = _userFromJson(Map<String, dynamic>.from(data['user'] as Map));
+      final token = data['access_token']?.toString();
+      await localStorage.saveUserSession(user, token: token);
+      return user;
+    } catch (e) {
+      throw ApiException(_formatAuthError(e));
     }
-
-    final user = _userFromJson(Map<String, dynamic>.from(data['user'] as Map));
-    final token = data['access_token']?.toString();
-    await localStorage.saveUserSession(user, token: token);
-    return user;
   }
 
   @override
@@ -209,25 +240,29 @@ class FirebaseAuthRepository implements AuthRepository {
     required UserRole role,
     required String pin,
   }) async {
-    final data = await _apiClient.post(
-      '/api/v1/auth/register',
-      body: {
-        'name': name.trim(),
-        'phone': phoneNumber.trim(),
-        'location': location.trim(),
-        'role': role.name,
-        'pin': pin.trim(),
-      },
-    );
+    try {
+      final data = await _apiClient.post(
+        '/api/v1/auth/register',
+        body: {
+          'name': name.trim(),
+          'phone': phoneNumber.trim(),
+          'location': location.trim(),
+          'role': role.name,
+          'pin': pin.trim(),
+        },
+      );
 
-    if (data is! Map<String, dynamic> || data['user'] == null) {
-      throw ApiException('Invalid registration response from server.');
+      if (data is! Map<String, dynamic> || data['user'] == null) {
+        throw ApiException('Invalid registration response from server.');
+      }
+
+      final user = _userFromJson(Map<String, dynamic>.from(data['user'] as Map));
+      final token = data['access_token']?.toString();
+      await localStorage.saveUserSession(user, token: token);
+      return user;
+    } catch (e) {
+      throw ApiException(_formatAuthError(e));
     }
-
-    final user = _userFromJson(Map<String, dynamic>.from(data['user'] as Map));
-    final token = data['access_token']?.toString();
-    await localStorage.saveUserSession(user, token: token);
-    return user;
   }
 
   @override
@@ -240,6 +275,11 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  UserModel? getSavedUserSync() {
+    return localStorage.getSavedUser();
+  }
+
+  @override
   Future<UserModel?> getCurrentUser() async {
     final token = localStorage.authToken;
     if (token != null && token.isNotEmpty) {
@@ -249,6 +289,11 @@ class FirebaseAuthRepository implements AuthRepository {
           final user = _userFromJson(data);
           await localStorage.saveUserSession(user, token: token);
           return user;
+        }
+      } on ApiException catch (e) {
+        if (e.statusCode == 401 && e.fromServer) {
+          await localStorage.clearUserSession();
+          return null;
         }
       } catch (_) {}
     }

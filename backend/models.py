@@ -16,6 +16,9 @@ class SendOtpResponse(BaseModel):
     provider: str
     expires_in_seconds: int
     message: str
+    account_exists: bool = False
+    existing_role: Optional[str] = None
+    existing_name: Optional[str] = None
     sandbox_otp_preview: Optional[str] = None
 
 

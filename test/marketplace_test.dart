@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:agri_ai/core/services/api_client.dart';
 import 'package:agri_ai/features/marketplace/data/order_repository.dart';
 import 'package:agri_ai/features/marketplace/data/product_repository.dart';
 import 'package:agri_ai/features/marketplace/domain/cart_item_model.dart';
@@ -11,8 +14,12 @@ void main() {
   late OrderRepository orderRepo;
 
   setUp(() {
-    productRepo = ProductRepository();
-    orderRepo = OrderRepository();
+    // Use an offline mock client so unit tests verify local repository state deterministically
+    final offlineClient = ApiClient(
+      client: MockClient((_) async => http.Response('Offline', 503)),
+    );
+    productRepo = ProductRepository(apiClient: offlineClient);
+    orderRepo = OrderRepository(apiClient: offlineClient);
   });
 
   test('ProductRepository returns catalog and adds farmer harvest produce', () async {

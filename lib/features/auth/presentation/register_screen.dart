@@ -189,8 +189,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   hint: '10-digit mobile number',
                   keyboardType: TextInputType.phone,
                   prefixIcon: Icons.phone_android_rounded,
-                  validator: (v) =>
-                      v == null || v.trim().length < 10 ? 'Enter valid mobile number' : null,
+                  validator: (v) {
+                    final digits = (v ?? '').replaceAll(RegExp(r'\D'), '');
+                    return digits.length < 10 ? 'Enter a valid 10-digit mobile number' : null;
+                  },
                 ),
                 const SizedBox(height: 16),
 

@@ -1,6 +1,9 @@
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:agri_ai/core/services/api_client.dart';
 import 'package:agri_ai/features/crop_doctor/data/diagnosis_history_repository.dart';
 import 'package:agri_ai/features/crop_doctor/data/gemini_crop_doctor_service.dart';
 import 'package:agri_ai/features/crop_doctor/domain/crop_diagnosis_result.dart';
@@ -13,8 +16,11 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
+    final offlineClient = ApiClient(
+      client: MockClient((_) async => http.Response('Offline', 503)),
+    );
     geminiService = GeminiCropDoctorService(prefs: prefs);
-    historyRepo = DiagnosisHistoryRepository(prefs);
+    historyRepo = DiagnosisHistoryRepository(prefs, apiClient: offlineClient);
   });
 
   test('GeminiCropDoctorService saves and retrieves API key', () async {

@@ -225,6 +225,36 @@ class TestAgriAiBackend(unittest.TestCase):
         self.assertEqual(calc["water_volume_liters"], 400.0)
         self.assertEqual(calc["tanks_count"], 25.0)
 
+    def test_07_serverless_stateless_otp_fallback(self):
+        # Issue an OTP for a new user, simulate missing local DB row (cold container), and verify signed verification_id works
+        from backend.database import db_store
+
+        otp_resp = self.client.post("/api/v1/auth/send-otp", json={"phone": "9876598765"})
+        self.assertEqual(otp_resp.status_code, 200)
+        otp_data = otp_resp.json()
+        self.assertFalse(otp_data["account_exists"])
+        ver_id = otp_data["verification_id"]
+        preview_otp = otp_data.get("sandbox_otp_preview")
+
+        if preview_otp:
+            # Simulate cross-container call where SQLite /tmp doesn't contain the OTP session
+            if not db_store.mongo_connected:
+                with db_store._sqlite_conn() as conn:
+                    conn.execute("DELETE FROM doc_store WHERE collection = 'otp_sessions' AND doc_id = ?;", (ver_id,))
+
+            verify_resp = self.client.post(
+                "/api/v1/auth/verify-otp",
+                json={
+                    "verification_id": ver_id,
+                    "sms_code": preview_otp,
+                    "role": "customer",
+                    "name": "Cold Container User",
+                    "location": "Hyderabad",
+                },
+            )
+            self.assertEqual(verify_resp.status_code, 200)
+            self.assertEqual(verify_resp.json()["user"]["name"], "Cold Container User")
+
 
 if __name__ == "__main__":
     unittest.main()
